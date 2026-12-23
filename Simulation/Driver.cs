@@ -14,7 +14,6 @@ namespace Riva
         public float Heading=>yaw*Rad2Deg;
         public Vector3 Position=>Circuit.P(s,x,.018f);
         public Quaternion Rotation=>Circuit.Orient(s)*Quaternion.CreateFromAxisAngle(Vector3.UnitY,yaw);
-        public float Cruise=>id==0?32f:30.5f-id*1.24f;
         float roll,accel,corner,smoke;
         public float Spin => roll*Deg2Rad;
         public float Tilt => corner;
@@ -25,20 +24,7 @@ namespace Riva
             u=v=yaw=omega=wheel=x=slide=charge=boost=0;
             hit=.25f;
         }
-        public Vector2 Pilot(){
-            float lane=Sin(s*.018f+id*2.35f)*2.8f;
-            float reach=Clamp(4+Abs(u)*.36f,6,14);
-            var aim=Vector3.Transform(Circuit.P(s+reach,lane)-Position,Quaternion.Inverse(Rotation));
-            float target=Cruise;
-            for(float d=1;d<46;d+=3){
-                float k=Abs(Circuit.Bend(s+d));
-                target=Min(target,Sqrt((13.1f-id*.63f)/Max(.001f,k)+Max(0,d-7)*18));
-            }
-            if(Abs(x)>5.3f)target=Min(target,14);
-            float steer=Atan(2*1.24f*aim.X/Max(5,aim.LengthSquared()))/SteerLimit;
-            return new Vector2(Clamp(steer,-1,1),Clamp((target-u)*.65f,-1,1));
-        }
-        float SteerLimit=>Lerp(.51f,.085f,InverseLerp(2,26,Abs(u)));
+        internal float SteerLimit=>Lerp(.51f,.085f,InverseLerp(2,26,Abs(u)));
         static float Tire(float slip,float peak,float stiffness){
             return peak*(float)System.Math.Tanh(stiffness*slip/peak);
         }

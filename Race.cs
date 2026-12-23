@@ -11,6 +11,9 @@ public partial class Race:Node3D
     public enum Mode {Title,Grid,Racing,Paused,Results}
     public Mode mode;
     public Driver[] field = new Driver[6];
+    readonly Rival[] rivals=new Rival[6];
+    public int difficulty=2;
+    public string DifficultyName=>difficulty switch{0=>"CLUB",1=>"PRO",_=>"EXPERT"};
     public Driver Player=>field[0];
     public bool assist=true, drift, rear;
     public float best,music=.28f,sfx=.72f,remaining=3,clock;
@@ -45,6 +48,7 @@ public partial class Race:Node3D
         city=new Porto(this,title);
         saves.Load(settings);
         assist=saves.GetValue("driving","assist",true).AsBool();
+        difficulty=Math.Clamp(saves.GetValue("driving","difficulty",2).AsInt32(),0,2);
         best=saves.GetValue("records","best",0f).AsSingle();
         music=saves.GetValue("volume","music",music).AsSingle();
         sfx=saves.GetValue("volume","sfx",sfx).AsSingle();
@@ -86,6 +90,7 @@ public partial class Race:Node3D
     }
     public void Save(){
         saves.SetValue("driving","assist",assist);
+        saves.SetValue("driving","difficulty",difficulty);
         saves.SetValue("records","best",best);
         saves.SetValue("volume","music",music);saves.SetValue("volume","sfx",sfx);
         saves.Save(settings);
@@ -93,7 +98,10 @@ public partial class Race:Node3D
     public void Reset(Mode m){
         mode=m;finished=0;remaining=3;remainder=0;
         snap=true;bank=0;rear=drift=false;controls=N.Vector2.Zero;
-        for(int i=0;i<6;i++)field[i]=new Driver {id=i,s=-4f-(5-i)*3.15f,x=i%2==0?-2.25f:2.25f};
+        for(int i=0;i<6;i++){
+            field[i]=new Driver {id=i,s=-4f-(5-i)*3.15f,x=i%2==0?-2.25f:2.25f};
+            if(i>0)rivals[i]=new Rival(i,difficulty,field[i].x);
+        }
         hud.options=false;hud.menu=0;
         if(mode==Mode.Grid)audio.Beep(510);
         CameraStep(0);
@@ -133,7 +141,7 @@ public partial class Race:Node3D
         for(int i=0;i<field.Length;i++){
             Driver d=field[i];
             if(d.Finished){ d.s+=dt*8;continue; }
-            d.Tick(dt,i==0?controls:d.Pilot(),i==0&&drift,i==0&&assist);
+            d.Tick(dt,i==0?controls:rivals[i].Drive(d,field,dt),i==0&&drift,i==0&&assist);
             if(d.laps>=3)d.place=++finished;
         }
         for(int i=0;i<field.Length;i++)for(int j=i+1;j<field.Length;j++)Pairs.Contact(field[i],field[j]);

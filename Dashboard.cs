@@ -13,13 +13,13 @@ public partial class Dashboard:Control
     Color Ink(float a=1)=>new(.028f,.062f,.108f,a);
     float W=>Size.X;
     float H=>Size.Y;
-    int Count=>options?4:game.mode switch {M.Title=>3,M.Results=>2,M.Paused=>5,_=>0};
+    int Count=>options?5:game.mode switch {M.Title=>3,M.Results=>2,M.Paused=>5,_=>0};
     Rect2[] buttons=new Rect2[5];
     Rect2 pause;
     int drag=-1;
     public void Confirm(){
         if(options){
-            if(menu==3){options=false;game.Save();menu=0;}else Adjust(1);
+            if(menu==4){options=false;game.Save();menu=0;}else Adjust(1);
         }else if(game.mode==M.Title){
             if(menu==0)game.Reset(M.Grid);
             else if(menu==1){options=true;menu=0;}
@@ -41,6 +41,10 @@ public partial class Dashboard:Control
         if(menu==0)game.music=Util.Clamp01(game.music+.05f*dir);
         else if(menu==1)game.sfx=Util.Clamp01(game.sfx+.05f*dir);
         else if(menu==2)game.assist=!game.assist;
+        else if(menu==3){
+            game.difficulty=(game.difficulty+dir+3)%3;
+            game.Save();
+        }
     }
     void Slide(float x){
         float value=Util.Clamp01((x-W/2+70)/320);
@@ -101,7 +105,7 @@ public partial class Dashboard:Control
         Banner("PORTO SOLE     /     ITALIA",84,y+98);
         Text("RIVA",74,y+266,194,white);
         Text("SPRINT",72,y+414,194,gold);
-        Text("3 LAPS       /       6 KARTS       /       "+Circuit.length.ToString("0")+" M",89,y+488,30,white,false);
+        Text("3 LAPS     /     6 KARTS     /     "+Circuit.length.ToString("0")+" M     /     "+game.DifficultyName,89,y+488,29,white,false);
         Btn(0,"START RACE   >",83,y+542,302,78);
         Btn(1,"SETTINGS",392,y+542,185,78);
         Btn(2,"QUIT",W-178,H-96,138,58);
@@ -112,17 +116,19 @@ public partial class Dashboard:Control
     }
     void Settings(){
         Box(0,0,W,H,Ink(.68f));float x=W/2,y=H/2;
-        Box(x-350,y-268,700,536,Ink(.94f));
-        Text("SETTINGS",x,y-158,68,white,true,.5f);
+        Box(x-350,y-326,700,652,Ink(.94f));
+        Text("SETTINGS",x,y-214,68,white,true,.5f);
         for(int i=0;i<2;i++){
-            float yy=y-78+i*83;float v=i==0?game.music:game.sfx;
+            float yy=y-132+i*83;float v=i==0?game.music:game.sfx;
             buttons[i]=new Rect2(x-267,yy-34,534,68);
             Text(i==0?"MUSIC":"EFFECTS",x-258,yy+10,30,menu==i?gold:white,false);
             Box(x-70,yy-5,320,10,new Color("355059"));Box(x-70,yy-5,320*v,10,aqua);
             Box(x-77+320*v,yy-15,14,30,gold);
         }
-        Btn(2,"STEERING ASSIST    /    "+(game.assist?"ON":"OFF"),x-269,y+56,538);
-        Btn(3,"BACK",x-269,y+145,538);
+        Btn(2,"STEERING ASSIST    /    "+(game.assist?"ON":"OFF"),x-269,y+3,538);
+        Btn(3,"RIVALS    /    "+game.DifficultyName,x-269,y+86,538);
+        Text(game.mode==M.Paused?"RIVAL CHANGES APPLY NEXT RACE":"CLUB      /      PRO      /      EXPERT",x,y+186,22,aqua,false,.5f);
+        Btn(4,"BACK",x-269,y+213,538);
     }
     void PauseMenu(){
         Box(0,0,W,H,Ink(.68f));float x=W*.5f,y=H*.5f;

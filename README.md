@@ -24,7 +24,7 @@ You can also click the menus. Your kart is the yellow marker on the map. Cyan ar
 
 ## First changes to try
 
-1. Open **Simulation/Driver.cs**. Lower the first number after the colon in the `Cruise` expression to slow the other drivers. Save, rebuild in Godot, then press **F5**.
+1. Use **Settings → Rivals** to choose Club, Pro or Expert. Expert is the default. Click the row to cycle, or select it and press Left or Right. The choice is saved on this PC and takes effect at the next start. **Simulation/Rival.cs** controls how the field brakes, approaches the apex, chooses boost pads, and passes another kart.
 2. In **PortoSole.tscn**, select **Sun** and change its rotation for longer or shorter shadows.
 3. Change the display colors in **Dashboard.cs**. The palette is described in **ART.md**.
 
