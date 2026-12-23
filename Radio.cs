@@ -1,10 +1,11 @@
 using Godot;
+using Riva;
 using static System.MathF;
 
 public class Radio
 {
     Race race;
-    AudioStreamPlayer engine,tires,music,cue;
+    AudioStreamPlayer engine,formula,tires,music,cue;
     AudioStreamWav bell,bump;
     const int Rate=24000;
     AudioStreamWav Synth(float sec,Func<float,float> value){
@@ -29,6 +30,11 @@ public class Radio
             float pulse=S(51,t)+.42f*S(102,t)+.28f*S(153,t)+.15f*S(306,t);
             return .31f*pulse+.092f*S(259,t)+.05f*Air()*(1+S(51,t));
         }));
+        formula=Channel(Synth(1,t=>{
+            float pulse=.27f*S(256,t)+.19f*S(512,t)+.09f*S(768,t)+.055f*S(1024,t);
+            float whine=.055f*S(871,t)+.044f*S(1192,t)+.066f*S(128,t);
+            return pulse+whine+.037f*Air();
+        }));
         tires=Channel(Synth(1,t=>{
             previous=Util.Lerp(previous,Air(),.24f);
             return previous*.62f+.13f*Sin(2*PI*920*t+4*S(19,t))+.066f*S(1328,t);
@@ -51,7 +57,7 @@ public class Radio
     public void Beep(float hz){cue.Stream=bell;cue.PitchScale=hz/510;cue.Play();}
     public void Hit(){cue.Stream=bump;cue.PitchScale=1;cue.Play();}
     public void Silence(){
-        foreach(var player in new[]{engine,tires,music,cue}){
+        foreach(var player in new[]{engine,formula,tires,music,cue}){
             var sound=player.Stream;
             player.Stop();
             player.Stream=null;
@@ -65,7 +71,10 @@ public class Radio
         var p=race.Player;bool paused=race.mode==Race.Mode.Paused;
         float gain=race.sfx*(paused?.22f:1);
         cue.VolumeDb=Db(race.sfx*.57f);
-        engine.VolumeDb=Db(gain*(.105f+Min(1,p.Speed/24)*.42f));
+        float rev=Vehicle.Rev(p.u);
+        formula.PitchScale=Util.Lerp(formula.PitchScale,.48f+rev*1.74f,.33f);
+        formula.VolumeDb=Vehicle.Formula?Db(gain*(.085f+.21f*rev+.109f*Max(0,race.controls.Y))):-80;
+        engine.VolumeDb=Vehicle.Formula?-80:Db(gain*(.105f+Min(1,p.Speed/24)*.42f));
         engine.PitchScale=Util.Lerp(engine.PitchScale,.76f+p.Speed*.064f+Max(0,race.controls.Y)*.26f+(p.boost>0?.31f:0),.11f);
         tires.VolumeDb=Db(gain*Max(p.slide,Min(1,Abs(p.v)*.175f))*.55f);
         music.VolumeDb=Db(race.music*(paused?.45f:race.mode==Race.Mode.Racing?.56f:1));

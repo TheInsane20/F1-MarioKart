@@ -37,10 +37,10 @@ namespace Riva.Workshop
             foreach(int d in S){
                 for(int i=0;i<6;i++)Box(i%3==1?bright:red,V(d*(5.17f+i*.58f),6.31f,-.63f),V(.38f,1.67f,.04f),Ang(0,0,-19));
             }
-            Sign(Monaco?(start?"MONACO":"MONTE   CARLO"):start?"RIVA   SPRINT":"PORTO   SOLE",V(0,6.36f,-.68f),1.41f,RGB("F3F4EA"));
+            Sign(Monaco?(start?"GRAND   PRIX":"MONTE   CARLO"):start?"RIVA   SPRINT":"PORTO   SOLE",V(0,6.36f,-.68f),1.41f,RGB("F3F4EA"));
             if(start){
                 Box(black,V(0,4.96f,0),V(3.06f,.76f,.65f));
-                for(int i=-2;i<=2;i++)Tube(Paint("Lens","661A18",.65f),V(i*.58f,4.95f,-.34f),V(i*.58f,4.95f,-.42f),.21f,-1,20);
+                for(int i=-2;i<=2;i++)foreach(int k in S)Tube(Paint("Lens","661A18",.65f),V(i*.58f,4.96f+k*.171f,-.34f),V(i*.58f,4.96f+k*.171f,-.42f),.146f,-1,24);
             }
             Flush(world,start?"Start line":"Summit gate");
         }
@@ -73,8 +73,20 @@ namespace Riva.Workshop
                         }
                         Edge(guard,5.44f,1.085f,5.78f,1.085f);
                         Edge(concrete,5.78f,1.085f,5.78f,-.2f);
-                        Edge(concrete,5.35f,-.08f,8.75f,-.105f);
-                        Edge(stone,8.75f,-.105f,8.75f,-At(s).Y-.2f);
+                        Edge(concrete,5.35f,-.08f,s>1195&&s<1355?6.39f:8.75f,-.105f);
+                        float skirt=s>1195&&s<1355?6.39f:8.75f;
+                        Edge(wall,skirt,-.105f,skirt,-At(s).Y-.2f);
+                        if(!covered&&i%3==0){
+                            Frame(P(s,d*5.56f),Orient(s));
+                            Tube(guard,V(0,3.41f,0),V(-d*.46f,4.06f,0),.034f,-1,6);
+                            Frame(Vector3.Zero,Quaternion.Identity);
+                        }
+                        if(!covered)Edge(fence,5.62f,3.51f,5.18f,4.06f,1);
+                        if(covered){
+                            Edge(black,5.84f,5.57f,5.84f,5.84f);
+                            Edge(navy,5.59f,.3f,5.59f,1.19f);
+                            if(d<0)Edge(navy,6.41f,1.25f,6.41f,1.68f);
+                        }
                         if(!covered){
                             Edge(fence,5.62f,1.06f,5.62f,3.52f,1);
                             Edge(guard,5.62f,3.52f,5.62f,3.57f);
@@ -134,9 +146,19 @@ namespace Riva.Workshop
             for(int k=0;k<2;k++)for(int i=-squares;i<squares;i++){
                 Box((i+k)%2==0?bright:black,V((i+.5f)*.5f,.021f,k*.5f),V(.499f,.016f,.498f));
             }
-            for(int i=0;i<6;i++){
-                Frame(At(-4-(5-i)*3.15f),Orient(-4-(5-i)*3.15f));
-                float x=i%2==0?-2.25f:2.25f;
+            for(int i=0;i<(Monaco?20:6);i++){
+                float slot=Monaco?-5.4f-i*6.1f:-4-(5-i)*3.15f;
+                Frame(At(slot),Orient(slot));
+                float x=(i%2==0?-2.25f:2.25f)*(Monaco?-1:1);
+                if(Monaco){
+                    Box(line,V(x,.018f,3.15f),V(2.67f,.012f,.123f));
+                    foreach(int d in S){
+                        Box(line,V(x+d*1.274f,.018f,2.58f),V(.103f,.011f,1.22f));
+                        Box(line,V(x+d*1.274f,.018f,-1.83f),V(.103f,.011f,.84f));
+                    }
+                    Box(amber,V(x,.017f,1.81f),V(.41f,.01f,.092f));
+                    continue;
+                }
                 Box(line,V(x,.012f,1.47f),V(2.6f,.015f,.14f));
                 foreach(int d in S)Box(line,V(x+d*1.25f,.013f,.91f),V(.1f,.012f,1.13f));
             }

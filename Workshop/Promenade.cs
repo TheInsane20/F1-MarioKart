@@ -41,7 +41,7 @@ public sealed partial class Coast
                     Quad(bright,a-Y*.57f,a-Y*1.14f,b-Y*1.14f,b-Y*.57f,1,1,0,true);
                 }
             }
-            if(Abs(Bend(s))<.011f){
+            if(!Monaco&&Abs(Bend(s))<.011f){
                 var p=V(-d*(Monaco?.76f:.83f),Monaco?1.64f:1.51f,0);
                 Box(i%3==0?red:navy,p,V(.12f,1.01f,6.63f));
                 Box(bright,p+Y*.48f,V(.15f,.055f,6.62f));

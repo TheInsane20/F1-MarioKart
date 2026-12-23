@@ -217,6 +217,6 @@ public sealed partial class Coast
             }
             if(i%17==1)Flush(world,"Gardens "+i);
         }
-        Flush(world,"Jardin");
+        Flush(world,"Jardin");RaceWeekend();
     }
 }

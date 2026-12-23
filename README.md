@@ -1,8 +1,8 @@
 # Riva Sprint
 
-Drive kart 07 against five rivals over three laps. The game remembers your last circuit, difficulty, sound settings and each course's fastest lap on this PC.
+Race number 07 against five computer drivers over three laps. **Formula GP** is the default vehicle class. Press **G** on the title screen or click **Switch Car** to put all six drivers in Sprint Karts. Both classes run on both circuits and share the power-ups. Your class, course, difficulty, sound settings and four separate personal lap records stay on this PC.
 
-* **Monaco** opens on first launch. This 3,337 m street circuit climbs from Sainte Dévote to Casino Square, then descends through the Grand Hotel hairpin to Portier, the tunnel, the harbour chicane, Tabac, the swimming pool and La Rascasse. Keep the kart near the middle of the road through the hairpin. Steering assist helps brake for Monaco's tight bends.
+* **Monaco** opens on first launch. This 3,337 m street circuit climbs from Sainte Dévote to Casino Square, then descends through the Grand Hotel hairpin to Portier, the tunnel, the harbour chicane, Tabac, the swimming pool and La Rascasse. Keep the car near the middle of the road through the hairpin. Steering assist helps brake for Monaco's tight bends.
 * **Porto Sole** is a shorter 798 m Italian seaside sprint, with hillside villas, planted promenades, lighthouses and a marina. Use it to practise drift boosts and overtakes.
 
 ## Play on this PC
@@ -13,6 +13,8 @@ Use **Tab** or **Left / Right** on the title screen to change circuits. You can 
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
+| Change vehicle class on title screen | G | Top face button |
+| Switch Formula GP chase / onboard camera | V | Click right stick |
 | Accelerate | W or Up | Right trigger |
 | Brake, then reverse | S or Down | Left trigger |
 | Steer | A and D, or Left and Right | Left stick |
@@ -20,12 +22,20 @@ Use **Tab** or **Left / Right** on the title screen to change circuits. You can 
 | Use power-up | F or E | Right shoulder (RB) |
 | Change circuit on title screen | Tab, Left or Right | Left or right on D-pad |
 | Look back | Hold C | Left shoulder |
-| Put the kart back on the road | R | Top face button |
+| Recover on the road | R | Top face button |
 | Pause or resume | Esc or P | Start |
 | Start or select | Enter | Bottom face button |
 | Change a menu selection | Arrows | D-pad |
 
-You can also click the menus. Your kart is the yellow marker on the map. Cyan arrows on the road give a short boost. To earn another, hold drift through a bend until the bar turns yellow, then release. Brake before the black and yellow chevrons. The faster you hit a barrier, the more speed you lose.
+You can also click the menus. Your car is the yellow marker on the map. Cyan arrows on the road give a short boost. To earn another, hold drift through a bend until the bar turns yellow, then release. Brake before the black and yellow chevrons. The faster you hit a barrier, the more speed you lose.
+
+## Formula GP
+
+**V** switches between a chase view and a camera above the driver's helmet. The two mirror panels in onboard view show traffic behind the car. Hold **C** for a wider look back. Gears change automatically. The dashboard shows your gear and shift lights.
+
+The car uses a 3.4 m wheelbase and a body width of about 1.9 m, drawing on the [FIA's 2026 car dimensions](https://www.fia.com/news/new-era-competition-fia-showcases-future-focused-formula-1-regulations-2026-and-beyond). The original single-seater has six liveries, a halo, multi-element wings, an underfloor diffuser, suspension links, an exposed exhaust and slick tyres. It uses its own acceleration, braking, steering, speed-dependent downforce and collision dimensions. The faster class needs more braking distance. Brake in a straight line before Sainte Dévote and leave space for the nose through the Grand Hotel hairpin. Steering assist helps slow the Formula GP car for bends on both circuits.
+
+Monaco's street circuit includes hotel terraces, recovery cranes, over-track bridges, flag stands, temporary advertising, steel guardrails, lit tunnel bays, road markings and a staggered grid. Race-weekend views of [the Grand Hotel hairpin](https://www.autosport.com/f1/news/verstappen-expects-hamilton-to-get-f1-monaco-gp-grid-drop/10726188/) and [the harbour](https://trakracer.com/blogs/racing-simulator/alpine-race-preview-monaco-grand-prix-2025) informed the scenery. The car and track graphics are original.
 
 ## Power-ups
 
@@ -33,36 +43,37 @@ Choose a glowing hexagon by steering through it. You can hold one at a time. The
 
 | Colour | Item | Effect |
 | --- | --- | --- |
-| Gold | Nitro | Boosts the kart for 2.25 seconds. Save it for a straight. Braking suppresses the extra thrust. |
+| Gold | Nitro | Boosts your car for 2.25 seconds. Save it for a straight. Braking suppresses the extra thrust. |
 | Cyan | Guard | Blocks incoming pulses for 5.5 seconds. The blue shield is visible to every driver. |
-| Pink | Pulse | Slows unshielded karts up to 30 track metres ahead or behind. Reduced engine power lasts 0.88 seconds. |
+| Pink | Pulse | Slows unshielded opponents up to 30 track metres ahead or behind. Reduced engine power lasts 0.88 seconds. |
 
-Five pickup rows appear on Porto Sole and sixteen on Monaco. Each kart can take one item from each row per lap. Items are independent, so the leader cannot empty a row for the rest of the pack. The AI uses these same effects and timers. Watch for blue shields before you fire.
+Five pickup rows appear on Porto Sole and sixteen on Monaco. Each driver can take one item from each row per lap. Items are independent, so the leader cannot empty a row for the rest of the pack. The AI uses these same effects and timers. Watch for blue shields before you fire.
 
 ## First changes to try
 
-1. Use **Settings → Rivals** to choose Club, Pro or Expert. Expert is the default. Click the row to cycle, or select it and press Left or Right. The choice is saved on this PC and takes effect at the next start. **Simulation/Rival.cs** controls how the field brakes, approaches the apex, chooses boost pads, and passes another kart.
+1. Use **Settings → Rivals** to choose Club, Pro or Expert. Expert is the default. Click the row to cycle, or select it and press Left or Right. The choice is saved on this PC and takes effect at the next start. **Simulation/Rival.cs** controls how the field brakes, approaches the apex, chooses boost pads, and passes another driver.
 2. Adjust the sunlight angles for each circuit in **Race.cs** under **LoadTrack**. Change the lighting energy and shadows under **Sun** in **PortoSole.tscn**.
 3. Change the display colors in **Dashboard.cs**. The palette is described in **ART.md**.
 
 ## Project layout
 
 * **Race.cs** controls input, the countdown, position, timing, collisions, and the camera. **Radio.cs** synthesizes the soundtrack and effects. **Dashboard.cs** draws the interface.
-* **Simulation/** contains the course, steering and tire model, and contact response. The physics update runs at 120 Hz of game time. This arcade model keeps each kart on the road surface and simulates tire slip, weight transfer, speed loss and drift boosts. It has no independent suspension, jump model or damage simulation.
-* **Porto.cs** loads the meshes, textures, animation rigs, lights and sky. The course and karts are generated from the source in **Workshop/** and displayed in the editor as a preview. They are assembled again at runtime. Edit the generator to make lasting changes to their geometry.
+* **Simulation/** contains the course, steering and tire model, and contact response. The physics update runs at 120 Hz of game time. This arcade model keeps each vehicle on the road surface and simulates tire slip, weight transfer, speed loss and drift boosts. It has no independent suspension, jump model or damage simulation.
+* **Porto.cs** loads the meshes, textures, animation rigs, lights and sky. The courses and vehicles are generated from the source in **Workshop/** and displayed in the editor as a preview. They are assembled again at runtime. Edit the generator to make lasting changes to their geometry.
 * **Simulation/Powers.cs** controls the item rules and AI activation decisions. **PowerVisuals.cs** handles the gates, shields and shock rings.
-* **Art/circuit.bin** and **Art/monaco.bin** hold compressed meshes for the tracks and karts. After editing the course knots in **Simulation/Circuit.cs** or geometry in **Workshop/**, close the game and run these commands in this project folder. It uses the installed .NET 11 SDK. Reopen the scene afterwards so the displayed track matches the steering and timing code.
+* **Art/circuit.bin** and **Art/monaco.bin** hold compressed meshes for the tracks and karts. **Art/formula.bin** contains the six Formula GP liveries. **Workshop/SingleSeater.cs** builds the car geometry. **Instruments.cs** drives the mirrors and shift lights. After editing the course knots in **Simulation/Circuit.cs** or geometry in **Workshop/**, close the game and run these commands in this project folder. It uses the installed .NET 11 SDK. Reopen the scene afterwards so the displayed track matches the steering and timing code.
 
 ```powershell
 dotnet run --project Workshop/Workshop.csproj -c Release -- Art/circuit.bin porto
 dotnet run --project Workshop/Workshop.csproj -c Release -- Art/monaco.bin monaco
+dotnet run --project Workshop/Workshop.csproj -c Release -- Art/formula.bin formula
 ```
 
 The game assembly targets .NET 8. Use the .NET edition of Godot. The launcher and NuGet configuration refer to the Godot installation on this PC. If you move the engine, update those paths. The game stores records in `user://porto.cfg` and has no online features.
 
 ## Monaco map and accuracy
 
-This independent interpretation uses a smoothed centreline and a lap length calibrated to the [FIA's Monaco circuit map](https://www.fia.com/system/files/decision-document/2025_monaco_event_-_circuit_map_-_monaco_2025_revised_0.pdf). The elevation profile, track width, buildings, trees, grandstands, pit area and other street details are approximations for kart racing. Only the main racing route is driveable. The arcade elements, pickup gates and launch pads are fictional.
+This independent interpretation uses a smoothed centreline and a lap length calibrated to the [FIA's Monaco circuit map](https://www.fia.com/system/files/decision-document/2025_monaco_event_-_circuit_map_-_monaco_2025_revised_0.pdf). The elevation profile, track width, buildings, trees, grandstands, pit area and other street details are approximations for arcade racing. Only the main racing route is driveable. The arcade elements, pickup gates and launch pads are fictional.
 
 * The coordinates in **Simulation/MonacoPath.cs** are adapted from [Tomislav Bacinger’s circuit database](https://github.com/bacinger/f1-circuits/blob/master/circuits/mc-1929.geojson). The MIT license is included in [Workshop/Monaco.LICENSE.txt](Workshop/Monaco.LICENSE.txt).
 * Building footprints, shoreline, pier, street and tree data © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), obtained from [Geofabrik’s Monaco extract](https://download.geofabrik.de/europe/monaco.html). The local modified geographic datasets [Workshop/Riviera.dat](Workshop/Riviera.dat) and [Workshop/Streets.dat](Workshop/Streets.dat) are provided under the [Open Database License 1.0](https://opendatacommons.org/licenses/odbl/1-0/). The footprint rings were projected to metres, simplified, trimmed around the road and triangulated. Heights use available floor counts or estimates. **Workshop/Monaco.cs** reads these files to create the scenery, including mapped trees and extra groves.
@@ -70,7 +81,7 @@ This independent interpretation uses a smoothed centreline and a lap length cali
 
 ## Art credits
 
-The kart, helmet, trackside objects, landmark models, menus and synthesized soundtrack were created for this game. The sky and photographic surface maps come from [Poly Haven](https://polyhaven.com/license) under CC0.
+The single-seaters, karts, helmets, trackside objects, landmark models, menus and synthesized soundtrack were created for this game. The sky and photographic surface maps come from [Poly Haven](https://polyhaven.com/license) under CC0.
 
 * [Kloppenheim 06 Pure Sky](https://polyhaven.com/a/kloppenheim_06_puresky)
 * [Asphalt Track](https://polyhaven.com/a/asphalt_track)

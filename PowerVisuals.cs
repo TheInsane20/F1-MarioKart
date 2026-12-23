@@ -66,7 +66,8 @@ public sealed class PowerVisuals
         for(int i=0;i<6;i++){
             var d=drivers[i];var p=d.power;
             field[i].Visible=p.Shield>0;
-            field[i].Scale=new V(1.07f,.93f,1.42f)*(p.Blocked>0?1.09f:1);
+            field[i].Scale=(Vehicle.Formula?new V(1.36f,.96f,3.46f):new V(1.07f,.93f,1.42f))*(p.Blocked>0?1.09f:1);
+            field[i].Position=new V(0,.63f,Vehicle.Formula?-.41f:0);
             shock[i].Visible=p.Shock>0;
             shock[i].Position=V.Up*(.68f+.35f*Sin(t*32));
             rings[i].Visible=p.Wave>0;

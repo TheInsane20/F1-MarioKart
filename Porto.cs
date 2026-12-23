@@ -10,6 +10,12 @@ public sealed class Porto
 {
     readonly Node3D course=new(){Name="Marina"};
     readonly Dictionary<string,Material> surfaces=new();
+    StandardMaterial3D redLights;
+    public void Signal(float seconds){
+        if(redLights==null)return;
+        redLights.EmissionEnabled=seconds>0;
+        if(seconds>0)redLights.EmissionEnergyMultiplier=2+(.6f*(3-seconds));
+    }
     public Kart[] Karts=new Kart[6];
     public static V World(N.Vector3 p)=>new(p.X,p.Y,-p.Z);
     public static Basis Rot(N.Quaternion q)=>new Basis(new Quaternion(-q.X,-q.Y,q.Z,q.W).Normalized());
@@ -17,11 +23,44 @@ public sealed class Porto
     public class Kart
     {
         public Node3D model=new(), suit,helmet,wheel,jet;
+        public Node3D kart=new(){Name="Sprint"},formula=new(){Name="Formula"};
+        public Node3D driver,steering,brake,exhaust;
+        public Node3D[] sleeves=new Node3D[2];
+        public Node3D[] slick=new Node3D[4];
         public Node3D[] tire=new Node3D[4];
         public GpuParticles3D[] sparks=new GpuParticles3D[2];
         public void Pose(Driver d,float t){
             var q=Rot(d.Rotation);
             model.Position=World(d.Position)+q.Y*(Sin(t*37+d.id)*.002f*Min(1,d.Speed/15));
+            kart.Visible=!Vehicle.Formula;
+            formula.Visible=Vehicle.Formula;
+            foreach(var fx in sparks){
+                fx.Emitting=!d.Finished&&(d.charge>.35f||d.hit>.44f);
+                fx.Position=new V(fx.Position.X,Vehicle.Formula?.044f:.092f,Vehicle.Formula?1.56f:.7f);
+            }
+            if(Vehicle.Formula){
+                model.Basis=q*Basis.FromEuler(new V(.004f*d.Pitch,0,.006f*d.Tilt));
+                driver.RotationDegrees=new V(2-2*d.Pitch,-d.wheel*19,-d.Tilt*3);
+                steering.RotationDegrees=new V(-43,0,-d.wheel*78);
+                for(int i=0;i<2;i++){
+                    int side=i==0?-1:1;
+                    var elbow=new V(side*.193f,.713f,-.229f);
+                    var wrist=steering.Transform*new V(side*.165f,-.012f,.045f);
+                    var axis=wrist-elbow;
+                    var basis=new Basis(new Quaternion(V.Up,axis.Normalized()));
+                    basis.Y*=axis.Length();
+                    sleeves[i].Transform=new Transform3D(basis,(elbow+wrist)*.5f);
+                }
+                for(int i=0;i<4;i++){
+                    float angle=i<2?0:d.WheelAngle;
+                    if(i>=2)angle=Atan2(3.4f*Sin(angle),3.4f*Cos(angle)-(i==2?-.79f:.79f)*Sin(angle));
+                    slick[i].Basis=new Basis(V.Up,-angle)*new Basis(V.Right,-d.Spin);
+                }
+                brake.Visible=d.Braking||d.hit>0||d.boost>0&&Sin(38*t)>0;
+                exhaust.Visible=d.boost>0&&!d.Braking&&!d.Finished;
+                exhaust.Scale=V.One*(.73f+.21f*Sin(87*t));
+                return;
+            }
             model.Basis=q*Basis.FromEuler(new V(.014f*d.Pitch,0,.024f*d.Tilt));
             suit.RotationDegrees=new V(-6+d.Pitch*2+Sin(t*2.7f)*.5f,0,-7*d.Tilt);
             helmet.RotationDegrees=new V(4-d.Pitch*2,-d.wheel*22,-d.Tilt*4);
@@ -31,7 +70,7 @@ public sealed class Porto
             }
             jet.Visible=d.boost>0&&!d.Finished;
             jet.Scale=V.One*(.82f+Sin(73*t)*.19f);
-            foreach(var fx in sparks)fx.Emitting=!d.Finished&&(d.charge>.35f||d.hit>.44f);
+
         }
     }
     public Porto(Node3D root,Font title){
@@ -40,8 +79,10 @@ public sealed class Porto
         var soft=new QuadMesh{Size=new Vector2(2.14f,2.93f),
             Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Shadow.gdshader")}};
         for(int k=0;k<6;k++){
-            Karts[k]=new Kart();var body=Karts[k].model;
-            body.Name="Kart"+k;root.AddChild(body);
+            Karts[k]=new Kart();
+            var actor=Karts[k].model;actor.Name="Racer"+k;root.AddChild(actor);
+            var body=Karts[k].kart;
+            actor.AddChild(body);actor.AddChild(Karts[k].formula);
             var label=Letters(k==0?"07":(11+k*6).ToString(),.212f,"101926");
             body.AddChild(label);label.Position=new V(0,.264f,1.034f);
             var nose=Letters(label.Text,.159f,"101926");
@@ -62,7 +103,7 @@ public sealed class Porto
                     InitialVelocityMin=1,InitialVelocityMax=4,ScaleMin=.6f,ScaleMax=1.4f};
                 fx.DrawPass1=new BoxMesh{Size=new V(.024f,.022f,.076f),Material=new StandardMaterial3D{
                     AlbedoColor=new Color("ffb243"),EmissionEnabled=true,Emission=new Color("ff8300"),EmissionEnergyMultiplier=5}};
-                body.AddChild(fx);fx.Position=new V(j==0?-.66f:.66f,.092f,.7f);Karts[k].sparks[j]=fx;
+                actor.AddChild(fx);fx.Position=new V(j==0?-.66f:.66f,.092f,.7f);Karts[k].sparks[j]=fx;
             }
         }
         var sky=GD.Load<Texture2D>("res://Art/Surfaces/kloppenheim_06_puresky_4k.hdr");
@@ -73,16 +114,29 @@ public sealed class Porto
             AmbientLightSource=Godot.Environment.AmbientSource.Sky,
             AmbientLightEnergy=.39f,
             TonemapMode=Godot.Environment.ToneMapper.Aces,TonemapExposure=.855f,TonemapWhite=6,
-            FogEnabled=true,FogDensity=.00123f,FogLightColor=new Color("c0ddeb"),FogSkyAffect=.04f,
+            FogEnabled=true,FogDensity=Circuit.Monaco?.00108f:.00123f,FogLightColor=new Color("c0ddeb"),FogSkyAffect=.04f,
             SsaoEnabled=true,SsaoIntensity=2.45f,SsaoRadius=1.36f,SsaoPower=1.75f,
             GlowEnabled=true,GlowIntensity=.29f,GlowBloom=.008f,
             AdjustmentEnabled=true,AdjustmentContrast=1.04f,AdjustmentSaturation=.94f
         };
         root.AddChild(new WorldEnvironment{Environment=env});
-        using var input=Godot.FileAccess.Open(Circuit.Monaco?"res://Art/monaco.bin":"res://Art/circuit.bin",Godot.FileAccess.ModeFlags.Read);
+        if(Circuit.Monaco){
+            // Cool pools of light along the covered section, spaced to overlap at road height.
+            for(float s=1536;s<1917;s+=14){
+                course.AddChild(new OmniLight3D{Position=World(Circuit.P(s,0,4.86f)),OmniRange=11.7f,
+                    OmniAttenuation=1.26f,LightEnergy=1.48f,LightColor=new Color("e6f0ff"),DistanceFadeEnabled=true,
+                    DistanceFadeBegin=87,DistanceFadeLength=45,LightSpecular=.69f});
+            }
+        }
+        Load(Circuit.Monaco?"res://Art/monaco.bin":"res://Art/circuit.bin");
+        Load("res://Art/formula.bin");
+        for(int k=0;k<6;k++)Decorate(k);
+    }
+    void Load(string path){
+        using var input=Godot.FileAccess.Open(path,Godot.FileAccess.ModeFlags.Read);
         using var file=new MemoryStream(input.GetBuffer((long)input.GetLength()));
         using var packed=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress);
-        using var unpacked=new MemoryStream(96*1024*1024);
+        using var unpacked=new MemoryStream(path.EndsWith("formula.bin")?28*1024*1024:112*1024*1024);
         packed.CopyTo(unpacked);unpacked.Position=0;
         using var r=new BinaryReader(unpacked);
         for(int kind=r.ReadInt32();kind!=0;kind=r.ReadInt32()){
@@ -92,14 +146,38 @@ public sealed class Porto
                 logo.Basis=new Basis(Point(r),Point(r),-Point(r));course.AddChild(logo);
             }else ReadObject(r);
         }
-        for(int k=0;k<6;k++){
+    }
+    void Decorate(int k){
             var team=Letters("R I V A",.058f,k%2==0?"14222D":"452A11");
             team.Position=new V(0,.369f,.175f);
             Karts[k].suit.AddChild(team);
             var tag=Letters(k==0?"07":(11+k*6).ToString(),.067f,"101A24");
             tag.Position=new V(0,-.051f,.231f);
             Karts[k].helmet.AddChild(tag);
-        }
+            var car=Karts[k].formula;
+            var cloth=new StandardMaterial3D{AlbedoColor=new Color("192028"),Roughness=.83f};
+            var sleeve=new CylinderMesh{TopRadius=.041f,BottomRadius=.067f,Height=1,RadialSegments=16,Material=cloth};
+            for(int i=0;i<2;i++){
+                var arm=new MeshInstance3D{Mesh=sleeve};car.AddChild(arm);
+                Karts[k].sleeves[i]=arm;
+            }
+            string name=new[]{"R I V A","S T R A D A","S O L A R","A Z U R","A P E X","O R B I T"}[k];
+            string ink=k==5?"181D22":"FFFCF0";
+            void Decal(string text,V p,float height,V angles,string color){
+                var l=Letters(text,height,color);
+                l.Position=p;l.RotationDegrees=angles;car.AddChild(l);
+            }
+            Decal(name,new V(0,.888f,2.208f),.172f,new V(-7,0,0),ink);
+            Decal(tag.Text,new V(0,.46f,-2.274f),.145f,new V(-104,0,180),"101925");
+            Decal(tag.Text,new V(0,1.128f,.285f),.09f,new V(-90,0,0),ink);
+            foreach(int d in new[]{-1,1}){
+                Decal(tag.Text,new V(d*.572f,.8f,1.98f),.142f,new V(0,90*d,0),ink);
+                Decal(name,new V(d*.806f,.356f,-.18f),.128f,new V(0,90*d,0),ink);
+                Decal("GP",new V(d*.962f,.282f,-2.735f),.098f,new V(0,90*d,0),ink);
+                Decal(tag.Text,new V(d*.391f,.579f,.367f),.173f,new V(-82,0,0),ink);
+            }
+            var shadow=new QuadMesh{Size=new Vector2(2.34f,5.99f),Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Shadow.gdshader")}};
+            car.AddChild(new MeshInstance3D{Mesh=shadow,RotationDegrees=new V(-90,0,0),Position=new V(0,.018f,-.37f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
     }
     Label3D Letters(string s,float size,string hex)=>new Label3D{
         Text=s,Font=display,FontSize=100,PixelSize=size/100f,Modulate=new Color(hex),
@@ -111,6 +189,11 @@ public sealed class Porto
         var name=Text(r);string color=Text(r);float gloss=r.ReadSingle(),metal=r.ReadSingle();
         string photo=Text(r);float glow=r.ReadSingle();
         if(surfaces.TryGetValue(name,out var old))return old;
+        if(name=="Composite weave"||name=="Race slick"){
+            var detail=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Composite.gdshader")};
+            detail.SetShaderParameter("rubber",name=="Race slick");
+            return surfaces[name]=detail;
+        }
         if(name=="Facade"){
             var city=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/City.gdshader")};
             city.SetShaderParameter("plaster",GD.Load<Texture2D>("res://Art/Surfaces/concrete_wall_004_diff_1k.jpg"));
@@ -122,6 +205,9 @@ public sealed class Porto
             road.SetShaderParameter("grain",GD.Load<Texture2D>("res://Art/Surfaces/asphalt_track_nor_gl_2k.jpg"));
             road.SetShaderParameter("width",Circuit.Half*2);
             return surfaces[name]=road;
+        }
+        if(name=="Steel rail"){
+            return surfaces[name]=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Armco.gdshader")};
         }
         if(name=="Mesh fence")return surfaces[name]=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Fence.gdshader")};
         if(name=="Water")return surfaces[name]=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Sea.gdshader")};
@@ -144,6 +230,7 @@ public sealed class Porto
         if(name.StartsWith("Livery")||name=="Smoked iridium"||name=="Indigo glass"){
             m.ClearcoatEnabled=true;m.Clearcoat=.86f;m.ClearcoatRoughness=.12f;
         }
+        if(name=="Lens"){redLights=m;m.Emission=new Color("ff1000");}
         if(glow>0){m.EmissionEnabled=true;m.Emission=new Color(color);m.EmissionEnergyMultiplier=glow;}
         return surfaces[name]=m;
     }
@@ -210,7 +297,22 @@ public sealed class Porto
             course.AddChild(node);return;
         }
         var kart=Karts[group[3]-'0'];
-        (name=="Helmet"?kart.suit:kart.model).AddChild(node);
+        if(group.StartsWith("gp_")){
+            kart.formula.AddChild(node);
+            switch(name){
+                case "Monocoque":break;
+                case "Pilot":kart.driver=node;node.Position=new V(0,.841f,-.161f);break;
+                case "Steering":kart.steering=node;node.Position=new V(0,.814f,-.56f);break;
+                case "Rain":kart.brake=node;break;
+                case "Overtake":kart.exhaust=node;node.Position=new V(0,.488f,2.022f);break;
+                default:
+                    int i=name[5]-'0';kart.slick[i]=node;
+                    node.Position=new V((i<2?.762f:.809f)*(i%2==0?-1:1),.354f,i<2?1.55f:-1.85f);
+                    break;
+            }
+            return;
+        }
+        (name=="Helmet"?kart.suit:kart.kart).AddChild(node);
         switch(name){
             case "Suit":kart.suit=node;node.Position=new V(0,.361f,.123f);break;
             case "Helmet":kart.helmet=node;node.Position=new V(0,.665f,-.029f);break;

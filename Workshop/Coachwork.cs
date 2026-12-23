@@ -109,6 +109,22 @@ namespace Riva.Workshop
             }
         }
 
+        // Closed section loft. Split the UV seam but use matching normals on both sides.
+        protected void Loft(Material m,int sides,int sections,Func<int,float,Vector3> point){
+            int start=p.Count;
+            var t=Indices(m);
+            for(int j=0;j<=sections;j++)for(int i=0;i<=sides;i++){
+                float angle=(i%sides)*2*PI/sides;
+                var du=point(j,angle+.001f)-point(j,angle-.001f);
+                var dv=point(Math.Min(j+1,sections),angle)-point(Math.Max(j-1,0),angle);
+                var normal=Vector3.Cross(du,dv);
+                Vertex(point(j,angle),normal.LengthSquared()>1e-20f?normal.Unit():Y,new((float)i/sides,(float)j/sections));
+                if(i<sides&&j<sections){
+                    int k=start+j*(sides+1)+i;
+                    Faces(t,k,k+1,k+sides+2,k+sides+1);
+                }
+            }
+        }
         protected void Flush(string parent,string name,bool shadow=true){
             var b=Fabrication.output;if(p.Count==0)return;
             b.Write(1);b.Str(parent);b.Str(name);b.Write(p.Count);

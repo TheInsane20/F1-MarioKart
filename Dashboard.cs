@@ -15,7 +15,7 @@ public partial class Dashboard:Control
     float H=>Size.Y;
     int Count=>options?5:game.mode switch {M.Title=>3,M.Results=>2,M.Paused=>5,_=>0};
     Rect2[] buttons=new Rect2[5];
-    Rect2 pause,selector;
+    Rect2 pause,selector,vehicle;
     int drag=-1;
     public void Confirm(){
         if(options){
@@ -56,6 +56,7 @@ public partial class Dashboard:Control
         if(e is InputEventMouseButton up&&!up.Pressed){drag=-1;return;}
         if(drag>=0 && e is InputEventMouseMotion){Slide(p.X);return;}
         bool clicked=e is InputEventMouseButton press&&press.Pressed&&press.ButtonIndex==MouseButton.Left;
+        if(clicked&&!options&&game.mode==M.Title&&vehicle.HasPoint(p)){game.SwitchVehicle();return;}
         if(clicked&&!options&&game.mode==M.Title&&selector.HasPoint(p)){game.ChangeCourse();return;}
         if(Count==0&&clicked&&pause.HasPoint(p)){game.Pause();return;}
         for(int i=0;i<Count;i++)if(buttons[i].HasPoint(p)){
@@ -112,11 +113,17 @@ public partial class Dashboard:Control
         if(Circuit.Monaco)Text("© OpenStreetMap contributors    /    ODbL",W-51,H-13,16,white,false,1,true);
         Text("RIVA",74,y+266,194,white);
         Text("SPRINT",72,y+414,194,gold);
-        Text("3 LAPS     /     6 KARTS     /     "+Circuit.length.ToString("0")+" M     /     "+game.DifficultyName,89,y+488,29,white,false);
+        vehicle=new Rect2(83,y+446,492,65);
+        Plate(83,y+446,492,65,Ink(.9f));
+        Plate(83,y+446,75,65,aqua);
+        Text("G",118,y+491,35,Ink(),true,.5f);
+        Text(game.IsFormula?"FORMULA GP":"SPRINT KART",177,y+490,33,white);
+        Text("SWITCH CAR   >",547,y+487,22,aqua,false,1);
+        Text("3 LAPS    /    6 DRIVERS    /    "+Circuit.length.ToString("0")+" M    /    "+game.DifficultyName,89,y+667,25,white,false);
         Btn(0,"START RACE   >",83,y+542,302,78);
         Btn(1,"SETTINGS",392,y+542,185,78);
         Btn(2,"QUIT",W-178,H-96,138,58);
-        Text("ENTER   TO START        /        F   USE POWER-UP",92,y+665,22,white,false);
+        Text("ENTER    START          F    POWER-UP"+(game.IsFormula?"          V    ONBOARD CAM":""),89,y+719,23,aqua,false);
         Text("W A S D    /    ARROWS      DRIVE                 SPACE      DRIFT",89,H-90,24,white,false);
         Text("C      LOOK BACK                 R      RESET                 ESC      PAUSE",89,H-50,24,white,false);
         if(game.best>0){Plate(W-337,40,296,61,Ink(.86f));Text("BEST LAP    "+Stamp(game.best),W-190,80,26,gold,false,.5f);}
@@ -166,13 +173,23 @@ public partial class Dashboard:Control
         pause=new Rect2(W-137,36,93,76);Plate(W-137,36,93,76,Ink(.87f));
         for(int i=0;i<2;i++)Box(W-105+i*19,57,11,33,white);
         if(game.best>0)Text("BEST    "+Stamp(game.best),W-265,151,26,white,false,.5f,true);
-        Plate(W-374,H-177,333,139,Ink(.92f),24);
-        Text(Round(d.Speed*3.6f).ToString(),W-196,H-77,103,white,true,1);
-        Text("KM/H",W-174,H-88,34,gold,false);
-        Box(W-352,H-60,269,9,new Color("344751"));
-        Box(W-352,H-60,269*Util.Clamp01(Max(d.boost,d.charge)),9,d.charge>.48f?gold:aqua);
+        // In the onboard view leave both mirror panels clear of the speed display.
+        float scale=game.Onboard&&!game.rear?.67f:1;
+        DrawSetTransform(new V(W,H),0,V.One*scale);
+        Plate(-374,-177,333,139,Ink(.92f),24);
+        Text(Round(d.Speed*3.6f).ToString(),-196,-77,103,white,true,1);
+        Text("KM/H",-174,-88,34,gold,false);
+        if(game.IsFormula){
+            int gear=Vehicle.Gear(d.u);
+            Text(gear==0?"R":gear.ToString(),-79,-86,44,white,true,.5f);
+            float rev=Vehicle.Rev(d.u);
+            for(int k=0;k<12;k++)Box(-341+k*21,-164,16,6,k>=rev*12?new Color("344751"):k<6?aqua:k<9?gold:red);
+        }
+        Box(-352,-60,269,9,new Color("344751"));
+        Box(-352,-60,269*Util.Clamp01(Max(d.boost,d.charge)),9,d.charge>.48f?gold:aqua);
+        DrawSetTransform(V.Zero);
         string message=d.boost>0?"BOOST":d.charge>.48f?"RELEASE TO BOOST":d.charge>.02f?"DRIFT":Abs(d.Heading)>100?"WRONG WAY":"";
-        if(message!="")Text(message,W-211,H-196,36,aqua,true,.5f,true);
+        if(message!="")Text(message,W-211*scale,H-196*scale,(int)(36*scale),aqua,true,.5f,true);
         var power=d.power;
         if(power.Held!=Item.Empty){
             var tint=PowerVisuals.Tint(power.Held);

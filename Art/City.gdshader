@@ -29,7 +29,16 @@ void fragment(){
     outer=mix(outer,vec3(.79,.77,.68),sill);
     vec3 tint=texture(plaster,UV*.82).rgb;
     float window=pane*(1.-mullion);
-    ALBEDO=mix(outer*(.39+tint),glass,window);
+    float slats=smoothstep(.25,.8,sin(p.y*97.))*.15;
+    vec3 blinds_tint=vec3(.545,.475,.381)*(.81+slats);
+    glass=mix(glass,blinds_tint,blinds*.43);
+    vec3 interior=mix(vec3(.098,.146,.208),vec3(.211,.34,.435),smoothstep(-.3,.29,-p.y));
+    glass=mix(glass,interior*.45,.19);
+    float balcony=1.-smoothstep(-.31,.37,p.y);
+    outer*=.95+.041*variation;
+    float runoff=texture(plaster,vec2(UV.x*3.1,UV.y*.164)).r;
+    ALBEDO=mix(outer*(.19+tint+.22*runoff),glass*(1.-.51*balcony),window);
+    EMISSION=window*vec3(.23,.13,.064)*smoothstep(.965,1.,variation);
     ROUGHNESS=mix(.81,.19,window);
     METALLIC=window*.31;
     SPECULAR=.35+.32*window;

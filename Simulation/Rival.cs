@@ -19,8 +19,29 @@ namespace Riva
             return Lerp(a[Index(k)],a[Index(k+1)],f-k);
         }
         static float[] guide;
+        static bool plannedFormula;
+        // Back-propagate an attainable speed through every brake zone, including
+        // across the start line. Aerodynamic load rises with speed on the single-seater.
+        static float[] FormulaPace(float ability,float straight){
+            var speed2=new float[Samples];
+            for(int i=0;i<Samples;i++){
+                float curve=Max(Abs(turn[i]),Abs(Circuit.Bend(i*spacing))*.85f);
+                speed2[i]=Min(straight*straight,ability*17.8f/Max(.001f,curve-.0081f*ability));
+                if(Circuit.Monaco&&i>618&&i<770)speed2[i]=Min(speed2[i],3140*ability);
+                if(Circuit.Monaco&&i>1242&&i<1287)speed2[i]=Min(speed2[i],139*ability);
+            }
+            for(int k=Samples*2-1;k>=0;k--){
+                int i=Index(k),next=Index(k+1);
+                float brake=(16.5f+Min(23,.0055f*speed2[next]))*ability;
+                speed2[i]=Min(speed2[i],speed2[next]+2*spacing*brake);
+            }
+            var pace=new float[Samples];
+            for(int i=0;i<Samples;i++)pace[i]=Sqrt(speed2[Index(i+4)]);
+            return pace;
+        }
         static void Plan(){
-            if(Samples==(int)Ceiling(Circuit.length))return;
+            if(Samples==(int)Ceiling(Circuit.length)&&plannedFormula==Vehicle.Formula)return;
+            plannedFormula=Vehicle.Formula;
             Samples=(int)Ceiling(Circuit.length);
             spacing=Circuit.length/Samples;turn=new float[Samples];line=new float[Samples];guide=new float[Samples];
             for(int i=0;i<Samples;i++){
@@ -31,11 +52,13 @@ namespace Riva
             for(int i=0;i<Samples;i++){
                 float local=turn[i],before=turn[Index(i-23)],after=turn[Index(i+23)];
                 line[i]=Circuit.Monaco?Clamp(35*local-6*before-6*after,-1.48f,1.48f):Clamp(69*local-15*before-15*after,-2.7f,2.7f);
+                if(Vehicle.Formula){line[i]*=Circuit.Monaco?.82f:.74f;continue;}
                 float limit=1600;
                 for(int j=0;j<60;j++)
                     limit=Min(limit,12.5f/Max(.001f,Abs(turn[Index(i+j)]))+25*Max(0,j-4));
                 guide[i]=Sqrt(limit);
             }
+            if(Vehicle.Formula)guide=FormulaPace(.88f,85);
             for(int k=0;k<6;k++){
                 var copy=(float[])line.Clone();
                 for(int i=0;i<Samples;i++)line[i]=(copy[Index(i-3)]+2*copy[i]+copy[Index(i+3)])*.25f;
@@ -50,6 +73,11 @@ namespace Riva
             Plan();pace=new float[Samples];lane=startX;
             aggression=Clamp01((5-id)*.205f+.08f);
             bias=(id%2==0?-1:1)*(.5f+.17f*id);
+            if(Vehicle.Formula){
+                float ability=(level switch{0=>.67f,1=>.827f,_=>.96f})+.052f*aggression;
+                pace=FormulaPace(ability,(level switch{0=>48,1=>62,_=>82})+aggression*3);
+                return;
+            }
             float cruise=level switch{0=>21+aggression*3,1=>26+aggression*3,_=>34+aggression*3};
             float grip=(level switch{0=>8.2f,1=>11f,_=>15.9f})+aggression*.73f;
             float brake=(level switch{0=>7f,1=>9.3f,_=>14.8f})+aggression;
@@ -66,6 +94,7 @@ namespace Riva
         public Vector2 Drive(Driver me,Driver[] field,float dt){
             float speed=Max(0,me.u),reach=Clamp(3.8f+speed*.38f,6,15);
             if(Circuit.Monaco)reach=Clamp(2.65f+speed*.37f,5.6f,14);
+            if(Vehicle.Formula)reach=Vehicle.Lookahead(speed);
             float at=me.s+reach;
             float passingRoom=Circuit.Monaco?2.99f:4.55f;
             float want=Read(line,at)+bias*.58f;
@@ -74,7 +103,7 @@ namespace Riva
             float sector=Repeat(me.s,Circuit.length);
             bool hairpin=Circuit.Monaco&&sector>1210&&sector<1287;
             if(hairpin){
-                target=Min(target,Sqrt(104+24*Max(0,1246-sector)));
+                if(!Vehicle.Formula)target=Min(target,Sqrt(104+24*Max(0,1246-sector)));
                 want*=.52f;
             }
             for(int k=0;k<Circuit.Turbos.Length;k++){
@@ -88,7 +117,7 @@ namespace Riva
             }
             planTime=Max(0,planTime-dt);
             Driver nearest=null;
-            float gap=18;
+            float gap=Vehicle.Formula?29:18;
             foreach(var other in field){
                 if(other==me || other.Finished)continue;
                 float ahead=Repeat(other.s-me.s+12,Circuit.length)-12;
@@ -103,16 +132,16 @@ namespace Riva
                     if(Abs(nearest.x+committedSide*2.3f)>passingRoom)committedSide=-committedSide;
                     planTime=.77f;
                 }
-                float pass=nearest.x+committedSide*2.35f;
+                float pass=nearest.x+committedSide*(Vehicle.Formula?2.68f:2.35f);
                 if(!hairpin && (want-nearest.x)*committedSide<2.35f){
-                    want=Lerp(want,pass,Clamp01((18-gap)/9));
+                    want=Lerp(want,pass,Clamp01(Vehicle.Formula?(29-gap)/15:(18-gap)/9));
                 }
-                if(gap<4.1f&&Abs(me.x-nearest.x)<1.6f)
+                if(gap<(Vehicle.Formula?8.3f:4.1f)&&Abs(me.x-nearest.x)<(Vehicle.Formula?1.98f:1.6f))
                     target=Min(target,Max(8,nearest.u-.6f));
             }
             lane=MoveTowards(lane,Clamp(want,-passingRoom,passingRoom),dt*(5+2*aggression));
             var aim=Vector3.Transform(Circuit.P(at,lane)-me.Position,Quaternion.Inverse(me.Rotation));
-            float steer=Atan(2*1.24f*aim.X/Max(5,aim.LengthSquared()))/me.SteerLimit;
+            float steer=Atan(2*Vehicle.Axles*aim.X/Max(5,aim.LengthSquared()))/me.SteerLimit;
             float outward=Sign(me.x)*(me.u*Sin(me.yaw)+me.v*Cos(me.yaw));
             if(Abs(me.x)+Max(0,outward)*.56f>(Circuit.Monaco?3.9f:5.8f))target=Min(target,15);
             if(me.boost>0&&target<30)target-=Min(me.boost,.58f)*5;

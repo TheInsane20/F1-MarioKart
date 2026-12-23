@@ -28,7 +28,21 @@ public partial class Race:Node3D
     Dashboard hud;
     Node3D set;
     PowerVisuals items;
-    string BestKey=>Circuit.Monaco?"monaco":"best";
+    Instruments instruments;
+    string BestKey=>(Vehicle.Formula?"gp_":"")+(Circuit.Monaco?"monaco":"best");
+    public bool IsFormula=>Vehicle.Formula;
+    public bool Onboard{get;private set;}
+    public float Meters=>Player.s;
+    public void SwitchVehicle(){
+        if(mode!=Mode.Title||hud.options)return;
+        Vehicle.Formula=!Vehicle.Formula;
+        best=saves.GetValue("records",BestKey,0f).AsSingle();
+        Reset(Mode.Title);Save();audio.Beep(660);
+    }
+    void View(){
+        if(!Vehicle.Formula||mode!=Mode.Grid&&mode!=Mode.Racing)return;
+        Onboard=!Onboard;snap=true;
+    }
     public bool IsMonaco=>Circuit.Monaco;
     public string Inventory=>Player.power.Held.ToString();
     public int Uses=>Player.power.Activations;
@@ -40,6 +54,7 @@ public partial class Race:Node3D
         set=new Node3D{Name="World"};AddChild(set);
         city=new Porto(set,title);
         items=new PowerVisuals(set,city,title);
+        instruments=new Instruments(set,city.Karts[0],title);
         DisplayServer.WindowSetTitle("Riva Sprint   /   "+Circuit.Name);
         GetNode<DirectionalLight3D>("Sun").RotationDegrees=monaco?new V(-38,61,0):new V(-35,114,0);
     }
@@ -72,6 +87,7 @@ public partial class Race:Node3D
         DisplayServer.WindowSetTitle("Riva Sprint   /   Porto Sole");
         Engine.MaxFps=90;
         saves.Load(settings);
+        Vehicle.Formula=saves.GetValue("driving","formula",true).AsBool();
         LoadTrack(saves.GetValue("driving","monaco",true).AsBool());
         assist=saves.GetValue("driving","assist",true).AsBool();
         difficulty=Math.Clamp(saves.GetValue("driving","difficulty",2).AsInt32(),0,2);
@@ -90,8 +106,9 @@ public partial class Race:Node3D
     // Scene preview nodes have no scene owner. Only the authored camera and light are saved.
     void PreviewGrid(){
         if(!IsInsideTree() || HasNode("Marina") || !Engine.IsEditorHint())return;
+        Vehicle.Formula=true;Circuit.Select(false);
         city=new Porto(this,title);
-        for(int i=0;i<6;i++)city.Karts[i].Pose(new Driver{id=i,s=-4f-(5-i)*3.15f,x=i%2==0?-2.25f:2.25f},0);
+        for(int i=0;i<6;i++)city.Karts[i].Pose(new Driver{id=i,s=Vehicle.Grid(i),x=i%2==0?-2.25f:2.25f},0);
     }
     static void Bind(string tag,params Key[] keys){
         if(InputMap.HasAction(tag))return;
@@ -115,6 +132,7 @@ public partial class Race:Node3D
         if(IsInsideTree())GetTree().Quit();
     }
     public void Save(){
+        saves.SetValue("driving","formula",Vehicle.Formula);
         saves.SetValue("driving","assist",assist);
         saves.SetValue("driving","difficulty",difficulty);
         saves.SetValue("records",BestKey,best);
@@ -124,9 +142,9 @@ public partial class Race:Node3D
     }
     public void Reset(Mode m){
         mode=m;finished=0;remaining=3;remainder=0;
-        snap=true;bank=0;rear=drift=false;controls=N.Vector2.Zero;
+        snap=true;bank=0;rear=drift=Onboard=false;controls=N.Vector2.Zero;
         for(int i=0;i<6;i++){
-            field[i]=new Driver {id=i,s=-4f-(5-i)*3.15f,x=i%2==0?-2.25f:2.25f};
+            field[i]=new Driver {id=i,s=Vehicle.Grid(i),x=i%2==0?-2.25f:2.25f};
             if(i>0)rivals[i]=new Rival(i,difficulty,field[i].x);
         }
         hud.options=false;hud.menu=0;
@@ -148,6 +166,8 @@ public partial class Race:Node3D
             else if(k.Keycode==Key.Enter||k.Keycode==Key.KpEnter)hud.Confirm();
             else if(k.Keycode==Key.F||k.Keycode==Key.E)Activate();
             else if(k.Keycode==Key.Tab)ChangeCourse();
+            else if(k.Keycode==Key.G)SwitchVehicle();
+            else if(k.Keycode==Key.V)View();
             else if(k.Keycode==Key.R){
                 if(mode==Mode.Results)Reset(Mode.Grid);else Recover();
             }else if(k.Keycode==Key.Down||k.Keycode==Key.Up)hud.Navigate(k.Keycode==Key.Down?1:-1);
@@ -157,7 +177,8 @@ public partial class Race:Node3D
             switch(pad.ButtonIndex){
                 case JoyButton.A:hud.Confirm();break;
                 case JoyButton.Start:case JoyButton.B:Pause();break;
-                case JoyButton.Y:Recover();break;
+                case JoyButton.Y:if(mode==Mode.Title)SwitchVehicle();else Recover();break;
+                case JoyButton.RightStick:View();break;
                 case JoyButton.RightShoulder:Activate();break;
                 case JoyButton.DpadUp:hud.Navigate(-1);break;
                 case JoyButton.DpadDown:hud.Navigate(1);break;
@@ -210,7 +231,12 @@ public partial class Race:Node3D
             while(remainder>=tick&&mode==Mode.Racing){Advance(tick);remainder-=tick;}
         }
         if(mode!=Mode.Paused){
-            for(int i=0;i<6;i++)city.Karts[i].Pose(field[i],clock);
+            for(int i=0;i<6;i++){
+                city.Karts[i].model.Visible=i==0||mode!=Mode.Title&&mode!=Mode.Results;
+                city.Karts[i].Pose(field[i],clock);
+            }
+            city.Signal(mode==Mode.Grid?remaining:0);
+            instruments.Update(Player,Vehicle.Formula&&Onboard&&!rear&&(mode==Mode.Grid||mode==Mode.Racing));
             items.Update(field,clock);
             CameraStep(dt);
         }
@@ -219,22 +245,35 @@ public partial class Race:Node3D
     void CameraStep(float dt){
         var p=Player;var anchor=Porto.World(p.Position);float fov;
         if(mode==Mode.Title||mode==Mode.Results){
-            var q=Porto.Rot(p.Rotation)*new Basis(V.Up,-.78f+.175f*Sin(clock*.25f));
-            var pos=anchor+q*new V(0,1.23f+.08f*Cos(clock*.25f),-5.02f);
+            var q=Porto.Rot(p.Rotation)*new Basis(V.Up,Vehicle.Formula?-.775f+.079f*Sin(clock*.27f):-.78f+.175f*Sin(clock*.25f));
+            var pos=Vehicle.Formula?anchor+q*new V(0,1.91f+.16f*Cos(clock*.25f),-9.16f):
+                anchor+q*new V(0,1.23f+.08f*Cos(clock*.25f),-5.02f);
             var look=Basis.LookingAt(anchor+V.Up*.55f-pos,V.Up);
-            camera.Transform=new Transform3D(look*new Basis(V.Up,mode==Mode.Title?.189f:-.189f),pos);
-            fov=34;
+            camera.Transform=new Transform3D(look*new Basis(V.Up,mode==Mode.Title?(Vehicle.Formula?.138f:.189f):-.189f),pos);
+            fov=Vehicle.Formula?35:34;
+        }else if(Vehicle.Formula&&Onboard&&!rear){
+            var pose=Porto.Rot(p.Rotation);
+            var pos=anchor+pose*new V(0,1.324f,.078f);
+            camera.Transform=new Transform3D(pose*Basis.FromEuler(new V(-.186f,0,-.008f*p.Tilt)),pos);
+            fov=72+Clamp01(p.u/80)*6;
         }else{
             var follow=(Porto.Rot(Circuit.Orient(p.s+1.25f))*new Basis(V.Up,-p.yaw*.62f)).GetRotationQuaternion();
             heading=snap?follow:heading.Slerp(follow,1-Exp(-9*dt)).Normalized();
             var dir=new Basis(heading)*new Basis(V.Up,rear?PI:0);
-            float speed=Clamp01(p.Speed/34);
+            float speed=Clamp01(p.Speed/(Vehicle.Formula?78:34));
             bank=Lerp(bank,-p.wheel*speed*.037f,1-Exp(-5*dt));
-            var pos=anchor+dir*new V(0,1.78f+speed*.32f,3.98f+speed*.68f);
+            var pos=Vehicle.Formula?anchor+dir*new V(0,2.37f+speed*.3f,(rear?7.45f:6.57f)+speed*.64f):
+                anchor+dir*new V(0,1.78f+speed*.32f,3.98f+speed*.68f);
+            if(Vehicle.Formula){
+                // Pull in the chase camera when the wall is close beside a rotated car.
+                var right=Porto.Rot(Circuit.Orient(p.s)).X;
+                float offset=right.Dot(pos-anchor)+p.x;
+                pos+=right*(Clamp(offset,-Circuit.Limit,Circuit.Limit)-offset);
+            }
             pos+=new V(Sin(clock*133),Sin(clock*115),0)*p.hit*.053f;
-            var look=dir*Basis.FromEuler(new V(-.14f-.033f*speed,0,bank));
+            var look=dir*Basis.FromEuler(new V((Vehicle.Formula?-.124f:-.14f)-.033f*speed,0,bank));
             camera.Transform=new Transform3D(look,pos);
-            fov=52+speed*8+(p.boost>0?7:0);
+            fov=(Vehicle.Formula?49:52)+speed*8+(p.boost>0?6:0);
         }
         camera.Fov=snap?fov:Lerp(camera.Fov,fov,1-Exp(-7*dt));snap=false;
     }

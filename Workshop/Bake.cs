@@ -6,6 +6,11 @@ using var file=File.Create(args[0]);
 using var stream=new GZipStream(file,CompressionLevel.Fastest);
 using var output=new BinaryWriter(stream);
 Fabrication.output=output;
+if(args.Length>1&&args[1]=="formula"){
+    for(int k=0;k<6;k++)new SingleSeater().Make(k);
+    output.Write(0);
+    return;
+}
 new Coast().Build();
 for(int i=0;i<6;i++)new KartBuilder().Make(i);
 output.Write(0);
