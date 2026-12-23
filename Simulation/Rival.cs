@@ -71,8 +71,8 @@ namespace Riva
         int committedSide;
         public Rival(int id,int level,float startX){
             Plan();pace=new float[Samples];lane=startX;
-            aggression=Clamp01((5-id)*.205f+.08f);
-            bias=(id%2==0?-1:1)*(.5f+.17f*id);
+            aggression=Clamp01((Vehicle.Count-1-id)*(.82f/(Vehicle.Count-2))+.08f);
+            bias=(id%2==0?-1:1)*(.5f+.17f*(1+(id-1)%5));
             if(Vehicle.Formula){
                 float ability=(level switch{0=>.67f,1=>.827f,_=>.96f})+.052f*aggression;
                 pace=FormulaPace(ability,(level switch{0=>48,1=>62,_=>82})+aggression*3);

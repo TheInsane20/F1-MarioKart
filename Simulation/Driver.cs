@@ -8,7 +8,7 @@ namespace Riva
     {
         public readonly Powers power=new();
         [System.NonSerialized] public float s,x,u,v,yaw,omega,wheel,charge,boost,hit,slide,time,lapTime,last,flash;
-        [System.NonSerialized] public int id,laps,place;
+        [System.NonSerialized] public int id,team,laps,place;
         public bool Finished => place>0;
         public bool Braking {get;private set;}
         public float Speed=>Sqrt(u*u+v*v);

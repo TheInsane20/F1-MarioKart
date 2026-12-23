@@ -5,7 +5,8 @@ namespace Riva;
 
 public static class Vehicle {
     public static bool Formula;
-    public static float Grid(int id)=>Formula?-5.4f-(5-id)*6.1f:-4f-(5-id)*3.15f;
+    public static int Count=>Formula?Teams.All.Length:6;
+    public static float Grid(int id)=>Formula?-5.4f-(Count-1-id)*6.1f:-4f-(5-id)*3.15f;
     public static float Axles=>Formula?3.4f:1.24f;
     public static float Radius=>Formula?.354f:.215f;
     public static float Lookahead(float speed)=>Clamp(3.2f+speed*.33f,6.7f,23);

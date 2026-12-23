@@ -9,6 +9,7 @@ using static System.MathF;
 public sealed class Porto
 {
     readonly Node3D course=new(){Name="Marina"};
+    public Node3D Course=>course;
     readonly Dictionary<string,Material> surfaces=new();
     StandardMaterial3D redLights;
     public void Signal(float seconds){
@@ -16,7 +17,7 @@ public sealed class Porto
         redLights.EmissionEnabled=seconds>0;
         if(seconds>0)redLights.EmissionEnergyMultiplier=2+(.6f*(3-seconds));
     }
-    public Kart[] Karts=new Kart[6];
+    public Kart[] Karts=new Kart[Teams.All.Length];
     public static V World(N.Vector3 p)=>new(p.X,p.Y,-p.Z);
     public static Basis Rot(N.Quaternion q)=>new Basis(new Quaternion(-q.X,-q.Y,q.Z,q.W).Normalized());
     readonly Font display;
@@ -29,16 +30,17 @@ public sealed class Porto
         public Node3D[] slick=new Node3D[4];
         public Node3D[] tire=new Node3D[4];
         public GpuParticles3D[] sparks=new GpuParticles3D[2];
-        public void Pose(Driver d,float t){
+        public void Pose(Driver d,float t,bool showcase=false){
+            bool gp=showcase||Vehicle.Formula;
             var q=Rot(d.Rotation);
             model.Position=World(d.Position)+q.Y*(Sin(t*37+d.id)*.002f*Min(1,d.Speed/15));
-            kart.Visible=!Vehicle.Formula;
-            formula.Visible=Vehicle.Formula;
+            kart.Visible=!gp;
+            formula.Visible=gp;
             foreach(var fx in sparks){
                 fx.Emitting=!d.Finished&&(d.charge>.35f||d.hit>.44f);
-                fx.Position=new V(fx.Position.X,Vehicle.Formula?.044f:.092f,Vehicle.Formula?1.56f:.7f);
+                fx.Position=new V(fx.Position.X,gp?.044f:.092f,gp?1.56f:.7f);
             }
-            if(Vehicle.Formula){
+            if(gp){
                 model.Basis=q*Basis.FromEuler(new V(.004f*d.Pitch,0,.006f*d.Tilt));
                 driver.RotationDegrees=new V(2-2*d.Pitch,-d.wheel*19,-d.Tilt*3);
                 steering.RotationDegrees=new V(-43,0,-d.wheel*78);
@@ -78,7 +80,7 @@ public sealed class Porto
         root.AddChild(course);
         var soft=new QuadMesh{Size=new Vector2(2.14f,2.93f),
             Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Shadow.gdshader")}};
-        for(int k=0;k<6;k++){
+        for(int k=0;k<Karts.Length;k++){
             Karts[k]=new Kart();
             var actor=Karts[k].model;actor.Name="Racer"+k;root.AddChild(actor);
             var body=Karts[k].kart;
@@ -130,13 +132,13 @@ public sealed class Porto
         }
         Load(Circuit.Monaco?"res://Art/monaco.bin":"res://Art/circuit.bin");
         Load("res://Art/formula.bin");
-        for(int k=0;k<6;k++)Decorate(k);
+        for(int k=0;k<Karts.Length;k++)Decorate(k);
     }
     void Load(string path){
         using var input=Godot.FileAccess.Open(path,Godot.FileAccess.ModeFlags.Read);
         using var file=new MemoryStream(input.GetBuffer((long)input.GetLength()));
         using var packed=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress);
-        using var unpacked=new MemoryStream(path.EndsWith("formula.bin")?28*1024*1024:112*1024*1024);
+        using var unpacked=new MemoryStream(path.EndsWith("formula.bin")?56*1024*1024:112*1024*1024);
         packed.CopyTo(unpacked);unpacked.Position=0;
         using var r=new BinaryReader(unpacked);
         for(int kind=r.ReadInt32();kind!=0;kind=r.ReadInt32()){
@@ -148,33 +150,20 @@ public sealed class Porto
         }
     }
     void Decorate(int k){
+        if(k<6){
             var team=Letters("R I V A",.058f,k%2==0?"14222D":"452A11");
             team.Position=new V(0,.369f,.175f);
             Karts[k].suit.AddChild(team);
             var tag=Letters(k==0?"07":(11+k*6).ToString(),.067f,"101A24");
             tag.Position=new V(0,-.051f,.231f);
             Karts[k].helmet.AddChild(tag);
+        }
             var car=Karts[k].formula;
             var cloth=new StandardMaterial3D{AlbedoColor=new Color("192028"),Roughness=.83f};
             var sleeve=new CylinderMesh{TopRadius=.041f,BottomRadius=.067f,Height=1,RadialSegments=16,Material=cloth};
             for(int i=0;i<2;i++){
                 var arm=new MeshInstance3D{Mesh=sleeve};car.AddChild(arm);
                 Karts[k].sleeves[i]=arm;
-            }
-            string name=new[]{"R I V A","S T R A D A","S O L A R","A Z U R","A P E X","O R B I T"}[k];
-            string ink=k==5?"181D22":"FFFCF0";
-            void Decal(string text,V p,float height,V angles,string color){
-                var l=Letters(text,height,color);
-                l.Position=p;l.RotationDegrees=angles;car.AddChild(l);
-            }
-            Decal(name,new V(0,.888f,2.208f),.172f,new V(-7,0,0),ink);
-            Decal(tag.Text,new V(0,.46f,-2.274f),.145f,new V(-104,0,180),"101925");
-            Decal(tag.Text,new V(0,1.128f,.285f),.09f,new V(-90,0,0),ink);
-            foreach(int d in new[]{-1,1}){
-                Decal(tag.Text,new V(d*.572f,.8f,1.98f),.142f,new V(0,90*d,0),ink);
-                Decal(name,new V(d*.806f,.356f,-.18f),.128f,new V(0,90*d,0),ink);
-                Decal("GP",new V(d*.962f,.282f,-2.735f),.098f,new V(0,90*d,0),ink);
-                Decal(tag.Text,new V(d*.391f,.579f,.367f),.173f,new V(-82,0,0),ink);
             }
             var shadow=new QuadMesh{Size=new Vector2(2.34f,5.99f),Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Shadow.gdshader")}};
             car.AddChild(new MeshInstance3D{Mesh=shadow,RotationDegrees=new V(-90,0,0),Position=new V(0,.018f,-.37f),CastShadow=GeometryInstance3D.ShadowCastingSetting.Off});
@@ -189,6 +178,15 @@ public sealed class Porto
         var name=Text(r);string color=Text(r);float gloss=r.ReadSingle(),metal=r.ReadSingle();
         string photo=Text(r);float glow=r.ReadSingle();
         if(surfaces.TryGetValue(name,out var old))return old;
+        if(name.StartsWith("Wrap ")){
+            var parts=name.Split(' ');
+            var coat=new ShaderMaterial{ResourceName=name,Shader=GD.Load<Shader>("res://Art/Livery.gdshader")};
+            coat.SetShaderParameter("atlas",GD.Load<Texture2D>($"res://Art/Paint/team{parts[1]}.png"));
+            coat.SetShaderParameter("team",int.Parse(parts[1]));
+            coat.SetShaderParameter("zone",int.Parse(parts[2]));
+            coat.SetShaderParameter("base",new Color(color));
+            return surfaces[name]=coat;
+        }
         if(name=="Composite weave"||name=="Race slick"){
             var detail=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Composite.gdshader")};
             detail.SetShaderParameter("rubber",name=="Race slick");
@@ -296,7 +294,7 @@ public sealed class Porto
                 node.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             course.AddChild(node);return;
         }
-        var kart=Karts[group[3]-'0'];
+        var kart=Karts[int.Parse(group.AsSpan(3))];
         if(group.StartsWith("gp_")){
             kart.formula.AddChild(node);
             switch(name){

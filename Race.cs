@@ -10,17 +10,60 @@ public partial class Race:Node3D
 {
     public enum Mode {Title,Grid,Racing,Paused,Results}
     public Mode mode;
-    public Driver[] field = new Driver[6];
-    readonly Rival[] rivals=new Rival[6];
+    public Driver[] field = System.Array.Empty<Driver>();
+    readonly Rival[] rivals=new Rival[Teams.All.Length];
+    public int Chosen{get;private set;}
+    public int Preview{get;private set;}
+    public bool Garage{get;private set;}
+    Showroom studio;
     public int difficulty=2;
+    public void Browse(){
+        if(mode!=Mode.Title||hud.options||Garage)return;
+        Garage=true;Preview=Chosen;
+        studio.Open();
+        ShowTeam(Chosen);
+    }
+    public void Rotate(float yaw,float lift=0)=>studio.Rotate(yaw,lift);
+    public void ShowTeam(int index){
+        if(!Garage)return;
+        Preview=(index+Teams.All.Length)%Teams.All.Length;
+        foreach(var car in city.Karts)car.model.Visible=false;
+        var pick=city.Karts[Preview];
+        pick.Pose(new Driver{team=Preview},0,true);
+        pick.model.Visible=true;
+        pick.model.Transform=Transform3D.Identity;
+        studio.Paint(Teams.All[Preview]);
+    }
+    public void LeaveGarage(bool accept){
+        if(!Garage)return;
+        Garage=false;studio.Close();
+        if(accept){
+            Chosen=Preview;Vehicle.Formula=true;
+            best=saves.GetValue("records",BestKey,0f).AsSingle();
+            Save();audio.Beep(710);
+        }
+        Reset(Mode.Title);
+    }
     public string DifficultyName=>difficulty switch{0=>"CLUB",1=>"PRO",_=>"EXPERT"};
     public Driver Player=>field[0];
     public bool assist=true, drift, rear;
     public float best,music=.28f,sfx=.72f,remaining=3,clock;
     public Font title,body;
     public N.Vector2 controls;
+    // Order finished drivers by the line crossing, then the rest by distance.
+    public void Standings(Driver[] order){
+        field.CopyTo(order,0);
+        System.Array.Sort(order,0,field.Length,DriverOrder);
+    }
+    static readonly System.Collections.Generic.IComparer<Driver> DriverOrder=
+        System.Collections.Generic.Comparer<Driver>.Create((a,b)=>{
+            if(a.Finished!=b.Finished)return a.Finished?-1:1;
+            if(a.Finished)return a.place.CompareTo(b.place);
+            int ahead=b.s.CompareTo(a.s);
+            return ahead!=0?ahead:a.id.CompareTo(b.id);
+        });
     public int Rank {
-        get { int r=1;foreach(var d in field)if(d.s>Player.s)r++;return Player.Finished?Player.place:r; }
+        get { int r=1;foreach(var d in field)if(DriverOrder.Compare(d,Player)<0)r++;return r; }
     }
     Mode held;
     Camera3D camera;
@@ -34,7 +77,7 @@ public partial class Race:Node3D
     public bool Onboard{get;private set;}
     public float Meters=>Player.s;
     public void SwitchVehicle(){
-        if(mode!=Mode.Title||hud.options)return;
+        if(mode!=Mode.Title||hud.options||Garage)return;
         Vehicle.Formula=!Vehicle.Formula;
         best=saves.GetValue("records",BestKey,0f).AsSingle();
         Reset(Mode.Title);Save();audio.Beep(660);
@@ -46,20 +89,23 @@ public partial class Race:Node3D
     public bool IsMonaco=>Circuit.Monaco;
     public string Inventory=>Player.power.Held.ToString();
     public int Uses=>Player.power.Activations;
-    public int RivalUses=>field[1].power.Activations+field[2].power.Activations+field[3].power.Activations+field[4].power.Activations+field[5].power.Activations;
+    public int RivalUses{
+        get{int n=0;for(int i=1;i<field.Length;i++)n+=field[i].power.Activations;return n;}
+    }
     void LoadTrack(bool monaco){
         if(set!=null){RemoveChild(set);set.QueueFree();}
         Circuit.Select(monaco);
         best=saves.GetValue("records",BestKey,0f).AsSingle();
         set=new Node3D{Name="World"};AddChild(set);
         city=new Porto(set,title);
-        items=new PowerVisuals(set,city,title);
+        items=new PowerVisuals(city.Course,city,title);
+        studio=new Showroom(set,city.Course,camera);
         instruments=new Instruments(set,city.Karts[0],title);
         DisplayServer.WindowSetTitle("Riva Sprint   /   "+Circuit.Name);
         GetNode<DirectionalLight3D>("Sun").RotationDegrees=monaco?new V(-38,61,0):new V(-35,114,0);
     }
     public void ChangeCourse(){
-        if(mode!=Mode.Title||hud.options)return;
+        if(mode!=Mode.Title||hud.options||Garage)return;
         LoadTrack(!Circuit.Monaco);Reset(Mode.Title);Save();audio.Beep(720);
     }
     void Activate(){
@@ -88,6 +134,7 @@ public partial class Race:Node3D
         Engine.MaxFps=90;
         saves.Load(settings);
         Vehicle.Formula=saves.GetValue("driving","formula",true).AsBool();
+        Chosen=Math.Clamp(saves.GetValue("driving","team",0).AsInt32(),0,Teams.All.Length-1);
         LoadTrack(saves.GetValue("driving","monaco",true).AsBool());
         assist=saves.GetValue("driving","assist",true).AsBool();
         difficulty=Math.Clamp(saves.GetValue("driving","difficulty",2).AsInt32(),0,2);
@@ -102,13 +149,14 @@ public partial class Race:Node3D
         Bind("gas",Key.W,Key.Up);Bind("brake",Key.S,Key.Down);
         Bind("drift",Key.Space);Bind("behind",Key.C);
         Reset(Mode.Title);
+        if(System.Array.IndexOf(OS.GetCmdlineUserArgs(),"--garage")>=0)Browse();
     }
     // Scene preview nodes have no scene owner. Only the authored camera and light are saved.
     void PreviewGrid(){
         if(!IsInsideTree() || HasNode("Marina") || !Engine.IsEditorHint())return;
         Vehicle.Formula=true;Circuit.Select(false);
         city=new Porto(this,title);
-        for(int i=0;i<6;i++)city.Karts[i].Pose(new Driver{id=i,s=Vehicle.Grid(i),x=i%2==0?-2.25f:2.25f},0);
+        for(int i=0;i<Vehicle.Count;i++)city.Karts[i].Pose(new Driver{id=i,s=Vehicle.Grid(i),x=i%2==0?2.25f:-2.25f},0);
     }
     static void Bind(string tag,params Key[] keys){
         if(InputMap.HasAction(tag))return;
@@ -132,6 +180,7 @@ public partial class Race:Node3D
         if(IsInsideTree())GetTree().Quit();
     }
     public void Save(){
+        saves.SetValue("driving","team",Chosen);
         saves.SetValue("driving","formula",Vehicle.Formula);
         saves.SetValue("driving","assist",assist);
         saves.SetValue("driving","difficulty",difficulty);
@@ -143,15 +192,23 @@ public partial class Race:Node3D
     public void Reset(Mode m){
         mode=m;finished=0;remaining=3;remainder=0;
         snap=true;bank=0;rear=drift=Onboard=false;controls=N.Vector2.Zero;
-        for(int i=0;i<6;i++){
-            field[i]=new Driver {id=i,s=Vehicle.Grid(i),x=i%2==0?-2.25f:2.25f};
+        foreach(var car in city.Karts)car.model.Visible=false;
+        field=new Driver[Vehicle.Count];
+        for(int i=0;i<field.Length;i++){
+            int team=Vehicle.Formula?(i+Chosen)%field.Length:i;
+            int grid=field.Length-1-i;
+            field[i]=new Driver{id=i,team=team,s=Vehicle.Grid(i),x=grid%2==0?2.25f:-2.25f};
             if(i>0)rivals[i]=new Rival(i,difficulty,field[i].x);
         }
+        // The menu camera faces the left-hand staging area next to the start.
+        if(m==Mode.Title&&Vehicle.Formula){Player.s=-35.9f;Player.x=-2.25f;}
+        instruments.Attach(city.Karts[Player.team]);
         hud.options=false;hud.menu=0;
         if(mode==Mode.Grid)audio.Beep(510);
         CameraStep(0);
     }
     public void Pause(){
+        if(Garage){LeaveGarage(false);return;}
         if(hud.options){hud.options=false;hud.menu=0;Save();return;}
         if(mode==Mode.Paused)mode=held;
         else if(mode==Mode.Grid||mode==Mode.Racing){held=mode;mode=Mode.Paused;}
@@ -167,6 +224,7 @@ public partial class Race:Node3D
             else if(k.Keycode==Key.F||k.Keycode==Key.E)Activate();
             else if(k.Keycode==Key.Tab)ChangeCourse();
             else if(k.Keycode==Key.G)SwitchVehicle();
+            else if(k.Keycode==Key.T)Browse();
             else if(k.Keycode==Key.V)View();
             else if(k.Keycode==Key.R){
                 if(mode==Mode.Results)Reset(Mode.Grid);else Recover();
@@ -178,6 +236,7 @@ public partial class Race:Node3D
                 case JoyButton.A:hud.Confirm();break;
                 case JoyButton.Start:case JoyButton.B:Pause();break;
                 case JoyButton.Y:if(mode==Mode.Title)SwitchVehicle();else Recover();break;
+                case JoyButton.X:Browse();break;
                 case JoyButton.RightStick:View();break;
                 case JoyButton.RightShoulder:Activate();break;
                 case JoyButton.DpadUp:hud.Navigate(-1);break;
@@ -213,6 +272,10 @@ public partial class Race:Node3D
         if(Engine.IsEditorHint())return;
         float dt=Min((float)delta,.12f);
         if(mode!=Mode.Paused)clock+=dt;
+        if(Garage){
+            studio.Step(dt,Input.GetJoyAxis(0,JoyAxis.RightX));
+            hud.QueueRedraw();return;
+        }
         float turn=Input.GetAxis("left","right"),gas=Input.GetAxis("brake","gas");
         float stick=Input.GetJoyAxis(0,JoyAxis.LeftX);
         if(Abs(stick)>.12f)turn=Sign(stick)*(Abs(stick)-.12f)/.88f;
@@ -231,9 +294,10 @@ public partial class Race:Node3D
             while(remainder>=tick&&mode==Mode.Racing){Advance(tick);remainder-=tick;}
         }
         if(mode!=Mode.Paused){
-            for(int i=0;i<6;i++){
-                city.Karts[i].model.Visible=i==0||mode!=Mode.Title&&mode!=Mode.Results;
-                city.Karts[i].Pose(field[i],clock);
+            foreach(var d in field){
+                var car=city.Karts[d.team];
+                car.model.Visible=d==Player||mode!=Mode.Title&&mode!=Mode.Results;
+                car.Pose(d,clock);
             }
             city.Signal(mode==Mode.Grid?remaining:0);
             instruments.Update(Player,Vehicle.Formula&&Onboard&&!rear&&(mode==Mode.Grid||mode==Mode.Racing));
@@ -249,7 +313,7 @@ public partial class Race:Node3D
             var pos=Vehicle.Formula?anchor+q*new V(0,1.91f+.16f*Cos(clock*.25f),-9.16f):
                 anchor+q*new V(0,1.23f+.08f*Cos(clock*.25f),-5.02f);
             var look=Basis.LookingAt(anchor+V.Up*.55f-pos,V.Up);
-            camera.Transform=new Transform3D(look*new Basis(V.Up,mode==Mode.Title?(Vehicle.Formula?.138f:.189f):-.189f),pos);
+            camera.Transform=new Transform3D(look*new Basis(V.Up,mode==Mode.Title?(Vehicle.Formula?.138f:.189f):(Vehicle.Formula?-.082f:-.189f)),pos);
             fov=Vehicle.Formula?35:34;
         }else if(Vehicle.Formula&&Onboard&&!rear){
             var pose=Porto.Rot(p.Rotation);

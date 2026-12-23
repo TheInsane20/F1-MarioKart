@@ -7,7 +7,7 @@ using var stream=new GZipStream(file,CompressionLevel.Fastest);
 using var output=new BinaryWriter(stream);
 Fabrication.output=output;
 if(args.Length>1&&args[1]=="formula"){
-    for(int k=0;k<6;k++)new SingleSeater().Make(k);
+    for(int k=0;k<Riva.Teams.All.Length;k++)new SingleSeater().Make(k);
     output.Write(0);
     return;
 }

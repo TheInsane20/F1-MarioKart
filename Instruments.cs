@@ -45,6 +45,11 @@ public sealed class Instruments
             cockpit.AddChild(obj);lights[i]=obj;
         }
     }
+    public void Attach(Porto.Kart car){
+        if(cockpit.GetParent()==car.steering)return;
+        cockpit.Reparent(car.steering,false);
+        foreach(var panel in surfaces)panel.Reparent(car.formula,false);
+    }
     public void Update(Driver driver,bool active){
         foreach(var surface in surfaces)surface.Visible=active;
         cockpit.Visible=active;

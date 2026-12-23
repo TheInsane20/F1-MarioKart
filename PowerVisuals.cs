@@ -7,8 +7,8 @@ using static Util;
 public sealed class PowerVisuals
 {
     readonly Node3D[,] gates=new Node3D[Powers.Rows.Length,3];
-    readonly MeshInstance3D[] field=new MeshInstance3D[6], rings=new MeshInstance3D[6];
-    readonly MeshInstance3D[] shock=new MeshInstance3D[6];
+    readonly MeshInstance3D[] field=new MeshInstance3D[Teams.All.Length], rings=new MeshInstance3D[Teams.All.Length];
+    readonly MeshInstance3D[] shock=new MeshInstance3D[Teams.All.Length];
     public static Color Tint(Item kind)=>new(kind switch{Item.Nitro=>"ffb321",Item.Barrier=>"28ebff",Item.Pulse=>"ff49ca",_=>"acedf6"});
     static StandardMaterial3D Glow(Color color,float strength)=>new(){
         AlbedoColor=color,EmissionEnabled=true,Emission=color,EmissionEnergyMultiplier=strength,
@@ -22,7 +22,7 @@ public sealed class PowerVisuals
         var shell=new SphereMesh{Radius=1,Height=2,Material=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Barrier.gdshader")}};
         var blast=new TorusMesh{InnerRadius=.973f,OuterRadius=1,Rings=56,RingSegments=8,Material=Glow(Tint(Item.Pulse),3)};
         var arc=new TorusMesh{InnerRadius=.81f,OuterRadius=.841f,Material=Glow(Tint(Item.Pulse),4)};
-        for(int i=0;i<6;i++){
+        for(int i=0;i<field.Length;i++){
             field[i]=Model(city.Karts[i].model,shell,V.Up*.63f);
             rings[i]=Model(parent,blast,V.Zero);
             shock[i]=Model(city.Karts[i].model,arc,V.Up*.37f);
@@ -63,8 +63,9 @@ public sealed class PowerVisuals
                 body.Rotation=new V(0,.29f*Sin(t*2.5f+k),0);
             }
         }
-        for(int i=0;i<6;i++){
-            var d=drivers[i];var p=d.power;
+        for(int j=drivers.Length;j<rings.Length;j++)rings[j].Visible=false;
+        foreach(var d in drivers){
+            int i=d.team;var p=d.power;
             field[i].Visible=p.Shield>0;
             field[i].Scale=(Vehicle.Formula?new V(1.36f,.96f,3.46f):new V(1.07f,.93f,1.42f))*(p.Blocked>0?1.09f:1);
             field[i].Position=new V(0,.63f,Vehicle.Formula?-.41f:0);

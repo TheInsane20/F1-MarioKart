@@ -1,6 +1,6 @@
 # Riva Sprint
 
-Race number 07 against five computer drivers over three laps. **Formula GP** is the default vehicle class. Press **G** on the title screen or click **Switch Car** to put all six drivers in Sprint Karts. Both classes run on both circuits and share the power-ups. Your class, course, difficulty, sound settings and four separate personal lap records stay on this PC.
+Choose a **Formula GP** team and race ten computer drivers over three laps. Each of the other teams sends one car. Press **G** on the title screen or click **Switch Class** for a six-driver Sprint Kart race. Both classes run on both circuits and share the power-ups. Your team, class, course, difficulty, sound settings and four separate personal lap records stay on this PC.
 
 * **Monaco** opens on first launch. This 3,337 m street circuit climbs from Sainte Dévote to Casino Square, then descends through the Grand Hotel hairpin to Portier, the tunnel, the harbour chicane, Tabac, the swimming pool and La Rascasse. Keep the car near the middle of the road through the hairpin. Steering assist helps brake for Monaco's tight bends.
 * **Porto Sole** is a shorter 798 m Italian seaside sprint, with hillside villas, planted promenades, lighthouses and a marina. Use it to practise drift boosts and overtakes.
@@ -9,10 +9,16 @@ Race number 07 against five computer drivers over three laps. **Formula GP** is 
 
 Double-click **Play Riva Sprint.cmd**. This starts the game using the existing Godot 4.7 .NET installation in Downloads. To play from the editor, open **project.godot** with Godot 4.7 .NET, then press **F5**.
 
+Press **T** or click **Choose Team**. Use **Up / Down** or click a row to preview a car. Drag horizontally and vertically to inspect the car, or use **Left / Right** to rotate. **Enter** or **Drive This Car** confirms the selection and returns to the title screen. **Esc** cancels without changing your choice.
+
 Use **Tab** or **Left / Right** on the title screen to change circuits. You can also click the course name. Press **Enter** to race. Accelerate when GO appears. If you want help following the road, steering assist is on by default. You can change it under Settings.
 
 | Action | Keyboard | Gamepad |
 | --- | --- | --- |
+| Open the team picker | T | Left face button |
+| Preview another team | Up or Down | D-pad up or down |
+| Inspect the car | Drag or Left / Right | Right stick or D-pad left / right |
+| Confirm team or cancel | Enter or Esc | Bottom or right face button |
 | Change vehicle class on title screen | G | Top face button |
 | Switch Formula GP chase / onboard camera | V | Click right stick |
 | Accelerate | W or Up | Right trigger |
@@ -31,9 +37,13 @@ You can also click the menus. Your car is the yellow marker on the map. Cyan arr
 
 ## Formula GP
 
+The [2026 team list](https://www.formula1.com/en/teams) and the [FIA media kit](https://www.fia.com/sites/default/files/media_kit_2026_gb_03.06_1.pdf) informed the lineup and standard-season paint schemes. These independently modelled cars share a base chassis and handling model. The noses, cooling slots, sidepod contours, wing sweep, paint and markings vary by team. Bodywork, sponsor lettering, emblems and placement are approximations. There is one representative car number per team and no event-specific liveries.
+
+The timing panel follows your car and nearby opponents. In Formula GP the map shows opponents in team colours. The final order is a snapshot when you finish. Anyone still on track is marked **Racing**.
+
 **V** switches between a chase view and a camera above the driver's helmet. The two mirror panels in onboard view show traffic behind the car. Hold **C** for a wider look back. Gears change automatically. The dashboard shows your gear and shift lights.
 
-The car uses a 3.4 m wheelbase and a body width of about 1.9 m, drawing on the [FIA's 2026 car dimensions](https://www.fia.com/news/new-era-competition-fia-showcases-future-focused-formula-1-regulations-2026-and-beyond). The original single-seater has six liveries, a halo, multi-element wings, an underfloor diffuser, suspension links, an exposed exhaust and slick tyres. It uses its own acceleration, braking, steering, speed-dependent downforce and collision dimensions. The faster class needs more braking distance. Brake in a straight line before Sainte Dévote and leave space for the nose through the Grand Hotel hairpin. Steering assist helps slow the Formula GP car for bends on both circuits.
+The car uses a 3.4 m wheelbase and a body width of about 1.9 m, drawing on the [FIA's 2026 car dimensions](https://www.fia.com/news/new-era-competition-fia-showcases-future-focused-formula-1-regulations-2026-and-beyond). Each single-seater has a halo, multi-element wings, an underfloor diffuser, suspension links, an exposed exhaust and slick tyres. It uses its own acceleration, braking, steering, speed-dependent downforce and collision dimensions. The faster class needs more braking distance. Brake in a straight line before Sainte Dévote and leave space for the nose through the Grand Hotel hairpin. Steering assist helps slow the Formula GP car for bends on both circuits.
 
 Monaco's street circuit includes hotel terraces, recovery cranes, over-track bridges, flag stands, temporary advertising, steel guardrails, lit tunnel bays, road markings and a staggered grid. Race-weekend views of [the Grand Hotel hairpin](https://www.autosport.com/f1/news/verstappen-expects-hamilton-to-get-f1-monaco-gp-grid-drop/10726188/) and [the harbour](https://trakracer.com/blogs/racing-simulator/alpine-race-preview-monaco-grand-prix-2025) informed the scenery. The car and track graphics are original.
 
@@ -61,12 +71,13 @@ Five pickup rows appear on Porto Sole and sixteen on Monaco. Each driver can tak
 * **Simulation/** contains the course, steering and tire model, and contact response. The physics update runs at 120 Hz of game time. This arcade model keeps each vehicle on the road surface and simulates tire slip, weight transfer, speed loss and drift boosts. It has no independent suspension, jump model or damage simulation.
 * **Porto.cs** loads the meshes, textures, animation rigs, lights and sky. The courses and vehicles are generated from the source in **Workshop/** and displayed in the editor as a preview. They are assembled again at runtime. Edit the generator to make lasting changes to their geometry.
 * **Simulation/Powers.cs** controls the item rules and AI activation decisions. **PowerVisuals.cs** handles the gates, shields and shock rings.
-* **Art/circuit.bin** and **Art/monaco.bin** hold compressed meshes for the tracks and karts. **Art/formula.bin** contains the six Formula GP liveries. **Workshop/SingleSeater.cs** builds the car geometry. **Instruments.cs** drives the mirrors and shift lights. After editing the course knots in **Simulation/Circuit.cs** or geometry in **Workshop/**, close the game and run these commands in this project folder. It uses the installed .NET 11 SDK. Reopen the scene afterwards so the displayed track matches the steering and timing code.
+* **Art/circuit.bin** and **Art/monaco.bin** hold compressed meshes for the tracks and karts. **Art/formula.bin** contains the eleven Formula GP cars. **Simulation/Teams.cs** defines the grid. **Workshop/Livery/Plot.cs** draws the paint maps in **Art/Paint/** using the Windows .NET desktop libraries. **Art/Livery.gdshader** maps them to the body and wings. **Showroom.cs** controls the garage. **Workshop/SingleSeater.cs** builds the car geometry. **Instruments.cs** drives the mirrors and shift lights. After editing the course knots in **Simulation/Circuit.cs** or geometry in **Workshop/**, close the game and run these commands in this project folder. It uses the installed .NET 11 SDK. Reopen the scene afterwards so the displayed track matches the steering and timing code.
 
 ```powershell
 dotnet run --project Workshop/Workshop.csproj -c Release -- Art/circuit.bin porto
 dotnet run --project Workshop/Workshop.csproj -c Release -- Art/monaco.bin monaco
 dotnet run --project Workshop/Workshop.csproj -c Release -- Art/formula.bin formula
+dotnet run --project Workshop/Livery/Plot.csproj -c Release
 ```
 
 The game assembly targets .NET 8. Use the .NET edition of Godot. The launcher and NuGet configuration refer to the Godot installation on this PC. If you move the engine, update those paths. The game stores records in `user://porto.cfg` and has no online features.
