@@ -1,0 +1,22 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://Race.cs" id="1_race"]
+
+[node name="Porto Sole" type="Node3D"]
+script = ExtResource("1_race")
+
+[node name="ChaseCamera" type="Camera3D" parent="."]
+position = Vector3(-2.25, 2.1, 24.15)
+rotation_degrees = Vector3(-9.4, 0, 0)
+fov = 53.0
+current = true
+near = 0.06
+far = 1150.0
+
+[node name="Sun" type="DirectionalLight3D" parent="."]
+rotation_degrees = Vector3(-34, 123, 0)
+light_color = Color(1, 0.912, 0.78, 1)
+light_energy = 1.6
+shadow_enabled = true
+shadow_bias = 0.035
+directional_shadow_max_distance = 104.0

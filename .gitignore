@@ -1,0 +1,11 @@
+.godot/
+.vs/
+.idea/
+.vscode/
+**/obj/
+**/bin/
+*.user
+*.log
+*.tmp
+*.pdb
+Thumbs.db
