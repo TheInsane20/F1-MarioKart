@@ -8,7 +8,7 @@ using static Riva.Circuit;
 
 namespace Riva.Workshop
 {
-    public sealed class Coast:Coachwork
+    public sealed partial class Coast:Coachwork
     {
         Material stone=>Paint("Granite","D8C2AC",.21f,0,"rock_face_03_diff_1k");
         Material sand=>Paint("Shingle","FFF3DC",.2f,0,"coast_sand_rocks_02_diff_1k");
@@ -17,7 +17,7 @@ namespace Riva.Workshop
         Material bark=>Paint("Bark","83634A",.12f);
         Material green=>Paint("Cypress","315937",.17f);
         Material light=>Paint("Frond","639341",.21f);
-        Material roof=>Paint("Terracotta","B75A37",.22f);
+        Material roof=>Paint("Terracotta","D7774A",.22f,0,"concrete_wall_004_diff_1k");
         Material boost=>Paint("Accelerator","20DEEA",.45f,.12f,null,1.3f);
         float R(float min,float max)=>Random.Range(min,max);
         string world="coast";
@@ -30,14 +30,14 @@ namespace Riva.Workshop
             foreach(int d in S){
                 for(int z=-1;z<=1;z+=2)Tube(black,V(8.08f*d,0,z*.42f),V(8.08f*d,7.1f,z*.42f),.126f);
                 for(int y=0;y<7;y++)Tube(steel,V(8*d,y,-.42f),V(8*d,y+1,.42f),.067f);
-                Box(red,V(8*d,1.55f,0),V(.72f,3.1f,1.25f));
+                Box(red,V(8.37f*d,1.55f,0),V(.72f,3.1f,1.25f));
             }
             Box(black,V(0,6.29f,0),V(17.3f,1.91f,1.2f));
             Box(amber,V(0,5.38f,-.615f),V(17.28f,.07f,.055f));
             foreach(int d in S){
                 for(int i=0;i<6;i++)Box(i%3==1?bright:red,V(d*(5.17f+i*.58f),6.31f,-.63f),V(.38f,1.67f,.04f),Ang(0,0,-19));
             }
-            Sign(start?"RIVA   SPRINT":"PORTO   SOLE",V(0,6.36f,-.68f),1.41f,RGB("F3F4EA"));
+            Sign(Monaco?(start?"MONACO":"MONTE   CARLO"):start?"RIVA   SPRINT":"PORTO   SOLE",V(0,6.36f,-.68f),1.41f,RGB("F3F4EA"));
             if(start){
                 Box(black,V(0,4.96f,0),V(3.06f,.76f,.65f));
                 for(int i=-2;i<=2;i++)Tube(Paint("Lens","661A18",.65f),V(i*.58f,4.95f,-.34f),V(i*.58f,4.95f,-.42f),.21f,-1,20);
@@ -46,18 +46,62 @@ namespace Riva.Workshop
         }
         void Road(){
             var tarmac=Paint("Track","C8CBD1",.32f,0,"asphalt_track_diff_2k");
-            var line=Paint("Painted line","E9E6D7",.25f);
-            var curb=Paint("Kerb","CF2F20",.32f);
-            int count=CeilToInt(length/1.45f);float step=length/count;
+            var line=Paint("Painted line","F1F1EC",.31f,.02f,"concrete_wall_004_diff_1k");
+            var curb=Paint("Kerb","EC3727",.37f,.05f,"concrete_wall_004_diff_1k");
+            int count=CeilToInt(length/(Monaco?1.16f:1.35f));float step=length/count;
             for(int i=0;i<count;i++){
                 float s=i*step,e=s+step;
                 void Strip(Material mat,float a,float y,float b,float h,float tiles=4){
-                    Quad(mat,P(s,a,y),P(e,a,y),P(e,b,h),P(s,b,h),Abs(b-a)/tiles,step/tiles,s/tiles);
+                    Quad(mat,P(s,a,y),P(e,a,y),P(e,b,h),P(s,b,h),Sqrt((b-a)*(b-a)+(y-h)*(y-h))/tiles,step/tiles,s/tiles);
                 }
                 Strip(tarmac,-Circuit.Half,0,Circuit.Half,0,3.85f);
                 for(int d=-1;d<=1;d+=2){
                     void Edge(Material mat,float a,float y,float b,float h,float tile=3){
                         if(d==1)Strip(mat,a,y,b,h,tile);else Strip(mat,-b,h,-a,y,tile);
+                    }
+                    if(Monaco){
+                        bool covered=s>1530&&s<1918;
+                        Edge(line,4.39f,.009f,4.54f,.009f);
+                        Edge(Abs(Bend(s))>.009f?(i%4<2?curb:line):concrete,4.68f,0,5.39f,.03f);
+                        // Steel Armco with a concrete toe and catch mesh above.
+                        Edge(concrete,5.39f,-.14f,5.39f,.29f);
+                        var rail=(i/9%7==1&&!covered)?curb:guard;
+                        for(int j=0;j<3;j++){
+                            float y=.29f+j*.265f;
+                            Edge(rail,5.44f,y,5.35f,y+.15f);
+                            Edge(rail,5.35f,y+.15f,5.44f,y+.265f);
+                        }
+                        Edge(guard,5.44f,1.085f,5.78f,1.085f);
+                        Edge(concrete,5.78f,1.085f,5.78f,-.2f);
+                        Edge(concrete,5.35f,-.08f,8.75f,-.105f);
+                        Edge(stone,8.75f,-.105f,8.75f,-At(s).Y-.2f);
+                        if(!covered){
+                            Edge(fence,5.62f,1.06f,5.62f,3.52f,1);
+                            Edge(guard,5.62f,3.52f,5.62f,3.57f);
+                            if(i%3==0){
+                                Frame(P(s,d*5.68f),Orient(s));
+                                Box(guard,Y*2.22f,V(.084f,2.76f,.083f));
+                                Box(amber,V(-.084f*d,1.29f,0),V(.118f,.12f,.115f));
+                                Frame(Vector3.Zero,Quaternion.Identity);
+                            }
+                        }else{
+                            Edge(concrete,6.57f,5.8f,0,5.8f);
+                            if(d<0)Edge(concrete,6.5f,-.08f,6.5f,5.85f);
+                            if(i%4==0){
+                                Frame(At(s),Orient(s));
+                                Box(lamp,V(d*3.9f,5.67f,0),V(.33f,.16f,3.68f));
+                                Box(concrete,V(d*6.18f,2.85f,0),V(.71f,6,.94f));
+                                Box(black,V(d*6.18f,4.9f,0),V(.5f,.21f,4.7f));
+                                Box(amber,V(d*5.45f,.64f,0),V(.2f,.071f,3.08f));
+                                Frame(Vector3.Zero,Quaternion.Identity);
+                            }
+                        }
+                        if(!covered&&i%4==0&&Bend(s)*d<-.028f){
+                            Frame(P(s,5.86f*d,2.09f),Orient(s)*Ang(0,d*43));
+                            Chevron(d);
+                            Frame(Vector3.Zero,Quaternion.Identity);
+                        }
+                        continue;
                     }
                     Edge(line,5.91f,.009f,6.06f,.009f);
                     Edge(i%4<2?curb:line,Circuit.Half,0,6.83f,.068f);
@@ -85,7 +129,9 @@ namespace Riva.Workshop
                 }
                 if(i%35==34||i==count-1)Flush(world,"Sector "+(1+i/35));
             }
-            for(int k=0;k<2;k++)for(int i=-12;i<12;i++){
+            Frame(At(0),Orient(0));
+            int squares=Monaco?9:12;
+            for(int k=0;k<2;k++)for(int i=-squares;i<squares;i++){
                 Box((i+k)%2==0?bright:black,V((i+.5f)*.5f,.021f,k*.5f),V(.499f,.016f,.498f));
             }
             for(int i=0;i<6;i++){
@@ -106,7 +152,10 @@ namespace Riva.Workshop
                 }
             }
             Flush(world,"Grid and turbo strips",false);
-            Arch(0,true);Arch(length*.391f,false);
+            Arch(0,true);Arch(Monaco?989:length*.391f,false);
+            if(Monaco){Arch(1950,false);Arch(2600,false);}
+            Frame(Vector3.Zero,Quaternion.Identity);
+            Roadside();
         }
         void Palm(Vector3 pos,float h){
             Frame(pos,Ang(0,R(0,360)));
@@ -131,7 +180,7 @@ namespace Riva.Workshop
         }
         void Villa(Vector3 pos,float yaw,float w,int floors,int style){
             Frame(pos,Ang(0,yaw));
-            var tint=Paint("Stucco "+style,new[]{"EFDBB9","EEAF78","ECE8D7","D58367","D9BD8C"}[style],.18f);
+            var tint=Paint("Stucco "+style,new[]{"EFDBB9","EEAF78","ECE8D7","D58367","D9BD8C"}[style],.18f,0,"concrete_wall_004_diff_1k");
             float h=floors*3.13f;
             Box(tint,V(0,h*.5f-2,0),V(w,h+4,7.8f));
             Box(bright,V(0,h-.06f,0),V(w+.27f,.28f,8.29f));
@@ -184,8 +233,8 @@ namespace Riva.Workshop
         void Town(){
             for(int i=0;i<52;i++){
                 float theta=(i/52f)*4.37f-.73f;
-                float h=R(31,113),dist=R(302,510);
-                Oval(stone,V(113+Sin(theta)*dist,-30,Cos(theta)*dist),V(R(64,118),h+32,R(52,101)),Ang(R(-11,11),R(-30,30)),24,14,1.14f,.47f);
+                float h=R(47,109),dist=R(392,620);
+                Oval(stone,V(113+Sin(theta)*dist,-30,Cos(theta)*dist),V(R(83,178),h+32,R(70,134)),Ang(R(-11,11),R(-30,30)),40,24,1.07f,.32f);
             }
             Flush(world,"Distant mountains",false);
             for(int i=0;i<154;i++){
@@ -248,7 +297,11 @@ namespace Riva.Workshop
             }
             Flush(world,"Pit lane and pennants");
         }
-        public void Build(){Road();Port();Frame(Vector3.Zero,Quaternion.Identity);Town();Pits();}
+        public void Build(){
+            Road();
+            if(Monaco){City();return;}
+            Port();Frame(Vector3.Zero,Quaternion.Identity);Town();Pits();CoastalDetails();
+        }
     }
 }
 

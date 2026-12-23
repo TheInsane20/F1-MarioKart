@@ -40,6 +40,12 @@ namespace Riva.Workshop
         void Faces(List<int> t,int a,int b,int c,int d){
             t.Add(a);t.Add(b);t.Add(c);t.Add(a);t.Add(c);t.Add(d);
         }
+        protected void Triangle(Material m,Vector3 a,Vector3 b,Vector3 c){
+            var normal=Vector3.Cross(b-a,c-a).Unit();var t=Indices(m);
+            foreach(var pt in new[]{a,b,c}){
+                t.Add(p.Count);Vertex(pt,normal,new(pt.X/6,pt.Z/6));
+            }
+        }
         protected void Quad(Material m, Vector3 a,Vector3 b,Vector3 c,Vector3 d,float tileX=1,float tileY=1,
              float start=0,bool both=false){
             var norm=Vector3.Cross(b-a,c-a).Unit();int h=p.Count;

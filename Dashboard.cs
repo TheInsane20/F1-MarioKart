@@ -15,7 +15,7 @@ public partial class Dashboard:Control
     float H=>Size.Y;
     int Count=>options?5:game.mode switch {M.Title=>3,M.Results=>2,M.Paused=>5,_=>0};
     Rect2[] buttons=new Rect2[5];
-    Rect2 pause;
+    Rect2 pause,selector;
     int drag=-1;
     public void Confirm(){
         if(options){
@@ -37,7 +37,7 @@ public partial class Dashboard:Control
     void Quit()=>game.ExitGame();
     public void Navigate(int dir){int count=Count;if(count>0)menu=(menu+dir+count)%count;}
     public void Adjust(int dir){
-        if(!options)return;
+        if(!options){if(game.mode==M.Title)game.ChangeCourse();return;}
         if(menu==0)game.music=Util.Clamp01(game.music+.05f*dir);
         else if(menu==1)game.sfx=Util.Clamp01(game.sfx+.05f*dir);
         else if(menu==2)game.assist=!game.assist;
@@ -56,6 +56,7 @@ public partial class Dashboard:Control
         if(e is InputEventMouseButton up&&!up.Pressed){drag=-1;return;}
         if(drag>=0 && e is InputEventMouseMotion){Slide(p.X);return;}
         bool clicked=e is InputEventMouseButton press&&press.Pressed&&press.ButtonIndex==MouseButton.Left;
+        if(clicked&&!options&&game.mode==M.Title&&selector.HasPoint(p)){game.ChangeCourse();return;}
         if(Count==0&&clicked&&pause.HasPoint(p)){game.Pause();return;}
         for(int i=0;i<Count;i++)if(buttons[i].HasPoint(p)){
             if(e is InputEventMouseMotion||clicked)menu=i;
@@ -102,14 +103,20 @@ public partial class Dashboard:Control
     void Title(){
         Shade();
         float y=(H-900)*.5f;
-        Banner("PORTO SOLE     /     ITALIA",84,y+98);
+        selector=new Rect2(83,y+52,492,61);
+        Plate(83,y+52,492,61,Ink(.87f));
+        Text("<",112,y+94,33,gold);
+        Text(Circuit.Monaco?"MONACO     /     MONTE CARLO":"PORTO SOLE     /     ITALIA",327,y+93,29,white,true,.5f);
+        Text(">",527,y+94,33,gold);
+        Text("TAB    /    CHANGE COURSE",599,y+92,20,aqua,false,0,true);
+        if(Circuit.Monaco)Text("© OpenStreetMap contributors    /    ODbL",W-51,H-13,16,white,false,1,true);
         Text("RIVA",74,y+266,194,white);
         Text("SPRINT",72,y+414,194,gold);
         Text("3 LAPS     /     6 KARTS     /     "+Circuit.length.ToString("0")+" M     /     "+game.DifficultyName,89,y+488,29,white,false);
         Btn(0,"START RACE   >",83,y+542,302,78);
         Btn(1,"SETTINGS",392,y+542,185,78);
         Btn(2,"QUIT",W-178,H-96,138,58);
-        Text("ENTER   TO START",92,y+665,22,white,false);
+        Text("ENTER   TO START        /        F   USE POWER-UP",92,y+665,22,white,false);
         Text("W A S D    /    ARROWS      DRIVE                 SPACE      DRIFT",89,H-90,24,white,false);
         Text("C      LOOK BACK                 R      RESET                 ESC      PAUSE",89,H-50,24,white,false);
         if(game.best>0){Plate(W-337,40,296,61,Ink(.86f));Text("BEST LAP    "+Stamp(game.best),W-190,80,26,gold,false,.5f);}
@@ -147,7 +154,7 @@ public partial class Dashboard:Control
     }
     V Map(float s){
         var p=Circuit.At(s);
-        return new V(163+(p.X-111)*.98f,H-159-(p.Z-6)*.98f);
+        return Circuit.Monaco?new V(157+(p.X-63)*.246f,H-164-(p.Z-83)*.246f):new V(163+(p.X-111)*.98f,H-159-(p.Z-6)*.98f);
     }
     void Live(){
         var d=game.Player;
@@ -166,8 +173,26 @@ public partial class Dashboard:Control
         Box(W-352,H-60,269*Util.Clamp01(Max(d.boost,d.charge)),9,d.charge>.48f?gold:aqua);
         string message=d.boost>0?"BOOST":d.charge>.48f?"RELEASE TO BOOST":d.charge>.02f?"DRIFT":Abs(d.Heading)>100?"WRONG WAY":"";
         if(message!="")Text(message,W-211,H-196,36,aqua,true,.5f,true);
-        for(int i=0;i<2;i++)for(int j=0;j<105;j++)
-            DrawLine(Map(j*Circuit.length/105),Map((j+1)*Circuit.length/105),i==0?Ink(.86f):white,i==0?11:5,true);
+        var power=d.power;
+        if(power.Held!=Item.Empty){
+            var tint=PowerVisuals.Tint(power.Held);
+            Plate(W*.5f-121,36,242,63,Ink(.9f));
+            Plate(W*.5f-121,36,19,63,tint);
+            Text(power.Held==Item.Barrier?"GUARD":power.Held.ToString().ToUpperInvariant(),W*.5f-86,78,33,tint);
+            Text("F  /  RB",W*.5f+70,77,23,white,false,.5f);
+        }
+        if(power.Shield>0||power.Shock>0||power.Wave>0){
+            string fx=power.Shock>0?"PULSE HIT":power.Wave>0?"PULSE":power.Blocked>0?"BLOCKED":"GUARD   "+power.Shield.ToString("0.0");
+            Text(fx,W*.5f,power.Held==Item.Empty?93:144,31,power.Shock>0||power.Wave>0?PowerVisuals.Tint(Item.Pulse):aqua,true,.5f,true);
+        }
+        if(Circuit.Monaco){
+            float s=Util.Repeat(d.s,Circuit.length);
+            string loc=s switch{<145=>"BOULEVARD ALBERT I",<255=>"SAINTE DÉVOTE",<675=>"BEAU RIVAGE",<845=>"MASSENET",<995=>"CASINO",<1195=>"MIRABEAU HAUT",<1310=>"GRAND HOTEL",<1380=>"MIRABEAU BAS",<1528=>"PORTIER",<1920=>"TUNNEL",<2190=>"NOUVELLE CHICANE",<2450=>"TABAC",<2780=>"PISCINE",<2970=>"LA RASCASSE",<3088=>"ANTHONY NOGHÈS",_=>"BOULEVARD ALBERT I"};
+            Text(loc,52,172,25,white,true,0,true);
+        }
+        int samples=Circuit.Monaco?330:105;
+        for(int i=0;i<2;i++)for(int j=0;j<samples;j++)
+            DrawLine(Map(j*Circuit.length/samples),Map((j+1)*Circuit.length/samples),i==0?Ink(.86f):white,i==0?11:5,true);
         for(int i=5;i>=0;i--){
             var pt=Map(game.field[i].s);
             DrawCircle(pt,i==0?13:8,Ink());DrawCircle(pt,i==0?10:5,i==0?gold:red);

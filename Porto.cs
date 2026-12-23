@@ -71,22 +71,34 @@ public sealed class Porto
             Sky=new Sky{SkyMaterial=new PanoramaSkyMaterial{Panorama=sky,EnergyMultiplier=.95f}},
             SkyRotation=new V(0,2.18f,0),
             AmbientLightSource=Godot.Environment.AmbientSource.Sky,
-            AmbientLightEnergy=.59f,
-            TonemapMode=Godot.Environment.ToneMapper.Aces,TonemapExposure=.96f,TonemapWhite=6,
-            FogEnabled=true,FogDensity=.0013f,FogLightColor=new Color("c0ddeb"),FogSkyAffect=.04f,
-            SsaoEnabled=true,SsaoIntensity=1.6f,SsaoRadius=.85f,
-            GlowEnabled=true,GlowIntensity=.31f,GlowBloom=.026f,
-            AdjustmentEnabled=true,AdjustmentContrast=1.04f,AdjustmentSaturation=1.09f
+            AmbientLightEnergy=.39f,
+            TonemapMode=Godot.Environment.ToneMapper.Aces,TonemapExposure=.855f,TonemapWhite=6,
+            FogEnabled=true,FogDensity=.00123f,FogLightColor=new Color("c0ddeb"),FogSkyAffect=.04f,
+            SsaoEnabled=true,SsaoIntensity=2.45f,SsaoRadius=1.36f,SsaoPower=1.75f,
+            GlowEnabled=true,GlowIntensity=.29f,GlowBloom=.008f,
+            AdjustmentEnabled=true,AdjustmentContrast=1.04f,AdjustmentSaturation=.94f
         };
         root.AddChild(new WorldEnvironment{Environment=env});
-        using var input=Godot.FileAccess.Open("res://Art/circuit.bin",Godot.FileAccess.ModeFlags.Read);
-        using var r=new BinaryReader(new MemoryStream(input.GetBuffer((long)input.GetLength())));
+        using var input=Godot.FileAccess.Open(Circuit.Monaco?"res://Art/monaco.bin":"res://Art/circuit.bin",Godot.FileAccess.ModeFlags.Read);
+        using var file=new MemoryStream(input.GetBuffer((long)input.GetLength()));
+        using var packed=new System.IO.Compression.GZipStream(file,System.IO.Compression.CompressionMode.Decompress);
+        using var unpacked=new MemoryStream(96*1024*1024);
+        packed.CopyTo(unpacked);unpacked.Position=0;
+        using var r=new BinaryReader(unpacked);
         for(int kind=r.ReadInt32();kind!=0;kind=r.ReadInt32()){
             if(kind==2){
                 string s=Text(r);V p=Point(r);float size=r.ReadSingle();
                 var logo=Letters(s,size,Text(r));logo.Position=p;
                 logo.Basis=new Basis(Point(r),Point(r),-Point(r));course.AddChild(logo);
             }else ReadObject(r);
+        }
+        for(int k=0;k<6;k++){
+            var team=Letters("R I V A",.058f,k%2==0?"14222D":"452A11");
+            team.Position=new V(0,.369f,.175f);
+            Karts[k].suit.AddChild(team);
+            var tag=Letters(k==0?"07":(11+k*6).ToString(),.067f,"101A24");
+            tag.Position=new V(0,-.051f,.231f);
+            Karts[k].helmet.AddChild(tag);
         }
     }
     Label3D Letters(string s,float size,string hex)=>new Label3D{
@@ -99,6 +111,19 @@ public sealed class Porto
         var name=Text(r);string color=Text(r);float gloss=r.ReadSingle(),metal=r.ReadSingle();
         string photo=Text(r);float glow=r.ReadSingle();
         if(surfaces.TryGetValue(name,out var old))return old;
+        if(name=="Facade"){
+            var city=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/City.gdshader")};
+            city.SetShaderParameter("plaster",GD.Load<Texture2D>("res://Art/Surfaces/concrete_wall_004_diff_1k.jpg"));
+            return surfaces[name]=city;
+        }
+        if(name=="Track"){
+            var road=new ShaderMaterial{ResourceName="Track",Shader=GD.Load<Shader>("res://Art/Track.gdshader")};
+            road.SetShaderParameter("aggregate",GD.Load<Texture2D>("res://Art/Surfaces/asphalt_track_diff_2k.jpg"));
+            road.SetShaderParameter("grain",GD.Load<Texture2D>("res://Art/Surfaces/asphalt_track_nor_gl_2k.jpg"));
+            road.SetShaderParameter("width",Circuit.Half*2);
+            return surfaces[name]=road;
+        }
+        if(name=="Mesh fence")return surfaces[name]=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Fence.gdshader")};
         if(name=="Water")return surfaces[name]=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Sea.gdshader")};
         if(name=="Cypress"||name=="Frond"){
             var trees=new ShaderMaterial{Shader=GD.Load<Shader>("res://Art/Foliage.gdshader")};
@@ -116,8 +141,31 @@ public sealed class Porto
                 m.NormalEnabled=true;m.NormalScale=.57f;m.NormalTexture=GD.Load<Texture2D>(path.Replace("_diff_","_nor_gl_"));
             }
         }
+        if(name.StartsWith("Livery")||name=="Smoked iridium"||name=="Indigo glass"){
+            m.ClearcoatEnabled=true;m.Clearcoat=.86f;m.ClearcoatRoughness=.12f;
+        }
         if(glow>0){m.EmissionEnabled=true;m.Emission=new Color(color);m.EmissionEnergyMultiplier=glow;}
         return surfaces[name]=m;
+    }
+    static float[] Tangents(List<V> points,List<V> normals,List<Vector2> tex,int[] indices){
+        var u=new V[points.Count];var v=new V[points.Count];
+        for(int n=0;n<indices.Length;n+=3){
+            int a=indices[n],b=indices[n+1],c=indices[n+2];
+            var e=points[b]-points[a];var f=points[c]-points[a];
+            var i=tex[b]-tex[a];var j=tex[c]-tex[a];
+            float det=i.Cross(j);if(Abs(det)<1e-9f)continue;
+            var t=(e*j.Y-f*i.Y)/det;var b2=(f*i.X-e*j.X)/det;
+            u[a]+=t;u[b]+=t;u[c]+=t;v[a]+=b2;v[b]+=b2;v[c]+=b2;
+        }
+        var result=new float[4*points.Count];
+        for(int i=0;i<points.Count;i++){
+            var n=normals[i].Normalized();
+            var t=(u[i]-n*u[i].Dot(n)).Normalized();
+            if(t.LengthSquared()<.1f)t=n.Cross(Abs(n.Y)<.85f?V.Up:V.Right).Normalized();
+            result[4*i]=t.X;result[4*i+1]=t.Y;result[4*i+2]=t.Z;
+            result[4*i+3]=n.Cross(t).Dot(v[i])<0?-1:1;
+        }
+        return result;
     }
     void ReadObject(BinaryReader r){
         string group=Text(r),name=Text(r);
@@ -147,11 +195,16 @@ public sealed class Porto
             arrays[(int)Mesh.ArrayType.Normal]=normals.ToArray();
             arrays[(int)Mesh.ArrayType.TexUV]=uv.ToArray();
             arrays[(int)Mesh.ArrayType.Index]=index;
+            if(mat.ResourceName=="Track"||mat is StandardMaterial3D {NormalEnabled:true})
+                arrays[(int)Mesh.ArrayType.Tangent]=Tangents(points,normals,uv,index);
             geom.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles,arrays);
             geom.SurfaceSetMaterial(s,mat);
         }
         var node=new MeshInstance3D{Mesh=geom,Name=name};
         if(group=="coast"){
+            if(name.StartsWith("Grandstand"))node.VisibilityRangeEnd=290;
+            if(name.StartsWith("Sector "))node.VisibilityRangeEnd=477;
+            if(name.StartsWith("Marshals "))node.VisibilityRangeEnd=245;
             if(name=="Water"||name=="Grid and turbo strips"||name=="Distant mountains")
                 node.CastShadow=GeometryInstance3D.ShadowCastingSetting.Off;
             course.AddChild(node);return;

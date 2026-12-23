@@ -26,6 +26,32 @@ public partial class Race:Node3D
     Camera3D camera;
     Porto city;
     Dashboard hud;
+    Node3D set;
+    PowerVisuals items;
+    string BestKey=>Circuit.Monaco?"monaco":"best";
+    public bool IsMonaco=>Circuit.Monaco;
+    public string Inventory=>Player.power.Held.ToString();
+    public int Uses=>Player.power.Activations;
+    public int RivalUses=>field[1].power.Activations+field[2].power.Activations+field[3].power.Activations+field[4].power.Activations+field[5].power.Activations;
+    void LoadTrack(bool monaco){
+        if(set!=null){RemoveChild(set);set.QueueFree();}
+        Circuit.Select(monaco);
+        best=saves.GetValue("records",BestKey,0f).AsSingle();
+        set=new Node3D{Name="World"};AddChild(set);
+        city=new Porto(set,title);
+        items=new PowerVisuals(set,city,title);
+        DisplayServer.WindowSetTitle("Riva Sprint   /   "+Circuit.Name);
+        GetNode<DirectionalLight3D>("Sun").RotationDegrees=monaco?new V(-38,61,0):new V(-35,114,0);
+    }
+    public void ChangeCourse(){
+        if(mode!=Mode.Title||hud.options)return;
+        LoadTrack(!Circuit.Monaco);Reset(Mode.Title);Save();audio.Beep(720);
+    }
+    void Activate(){
+        if(mode!=Mode.Racing)return;
+        var kind=Player.power.Held;
+        if(Player.power.Use(Player,field))audio.Beep(kind==Item.Pulse?255:kind==Item.Nitro?1080:715);
+    }
     Radio audio;
     Quaternion heading=Quaternion.Identity;
     int finished;
@@ -45,11 +71,11 @@ public partial class Race:Node3D
         }
         DisplayServer.WindowSetTitle("Riva Sprint   /   Porto Sole");
         Engine.MaxFps=90;
-        city=new Porto(this,title);
         saves.Load(settings);
+        LoadTrack(saves.GetValue("driving","monaco",true).AsBool());
         assist=saves.GetValue("driving","assist",true).AsBool();
         difficulty=Math.Clamp(saves.GetValue("driving","difficulty",2).AsInt32(),0,2);
-        best=saves.GetValue("records","best",0f).AsSingle();
+
         music=saves.GetValue("volume","music",music).AsSingle();
         sfx=saves.GetValue("volume","sfx",sfx).AsSingle();
         audio=new Radio(this);
@@ -91,7 +117,8 @@ public partial class Race:Node3D
     public void Save(){
         saves.SetValue("driving","assist",assist);
         saves.SetValue("driving","difficulty",difficulty);
-        saves.SetValue("records","best",best);
+        saves.SetValue("records",BestKey,best);
+        saves.SetValue("driving","monaco",Circuit.Monaco);
         saves.SetValue("volume","music",music);saves.SetValue("volume","sfx",sfx);
         saves.Save(settings);
     }
@@ -119,6 +146,8 @@ public partial class Race:Node3D
         if(e is InputEventKey k && k.Pressed&&!k.Echo){
             if(k.Keycode==Key.Escape||k.Keycode==Key.P)Pause();
             else if(k.Keycode==Key.Enter||k.Keycode==Key.KpEnter)hud.Confirm();
+            else if(k.Keycode==Key.F||k.Keycode==Key.E)Activate();
+            else if(k.Keycode==Key.Tab)ChangeCourse();
             else if(k.Keycode==Key.R){
                 if(mode==Mode.Results)Reset(Mode.Grid);else Recover();
             }else if(k.Keycode==Key.Down||k.Keycode==Key.Up)hud.Navigate(k.Keycode==Key.Down?1:-1);
@@ -129,6 +158,7 @@ public partial class Race:Node3D
                 case JoyButton.A:hud.Confirm();break;
                 case JoyButton.Start:case JoyButton.B:Pause();break;
                 case JoyButton.Y:Recover();break;
+                case JoyButton.RightShoulder:Activate();break;
                 case JoyButton.DpadUp:hud.Navigate(-1);break;
                 case JoyButton.DpadDown:hud.Navigate(1);break;
                 case JoyButton.DpadLeft:hud.Adjust(-1);break;
@@ -138,14 +168,19 @@ public partial class Race:Node3D
     }
     void Advance(float dt){
         bool powered=Player.boost>0,crash=Player.hit>0;int lap=Player.laps;
+        bool had=Player.power.Held!=Item.Empty,shocked=Player.power.Shock>0;
         for(int i=0;i<field.Length;i++){
             Driver d=field[i];
-            if(d.Finished){ d.s+=dt*8;continue; }
+            if(d.Finished){ d.s+=dt*8;d.power.Shield=d.power.Wave=d.power.Shock=0;continue; }
+            float previous=d.s;
             d.Tick(dt,i==0?controls:rivals[i].Drive(d,field,dt),i==0&&drift,i==0&&assist);
+            d.power.Step(d,previous,dt);
             if(d.laps>=3)d.place=++finished;
         }
         for(int i=0;i<field.Length;i++)for(int j=i+1;j<field.Length;j++)Pairs.Contact(field[i],field[j]);
-        if(!crash&&Player.hit>0)audio.Hit();
+        for(int i=1;i<field.Length;i++)field[i].power.Think(field[i],field);
+        if(!had&&Player.power.Held!=Item.Empty)audio.Beep(1340);
+        if(!crash&&Player.hit>0||!shocked&&Player.power.Shock>0)audio.Hit();
         if(!powered&&Player.boost>0)audio.Beep(890);
         if(Player.laps!=lap){
             if(best==0||Player.last<best){best=Player.last;Save();}
@@ -176,6 +211,7 @@ public partial class Race:Node3D
         }
         if(mode!=Mode.Paused){
             for(int i=0;i<6;i++)city.Karts[i].Pose(field[i],clock);
+            items.Update(field,clock);
             CameraStep(dt);
         }
         audio.Mix();hud.QueueRedraw();

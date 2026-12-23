@@ -6,7 +6,7 @@ namespace Riva
 {
     public sealed class Driver 
     {
-        public string callsign;
+        public readonly Powers power=new();
         [System.NonSerialized] public float s,x,u,v,yaw,omega,wheel,charge,boost,hit,slide,time,lapTime,last,flash;
         [System.NonSerialized] public int id,laps,place;
         public bool Finished => place>0;
@@ -41,7 +41,12 @@ namespace Riva
             float throttle=Clamp(input.Y,-1,1);
             float steeringInput=input.X;
             if(assisted && u>2){
-                var aim=Vector3.Transform(Circuit.P(s+Max(7,u*.55f),x*.74f)-Position,Quaternion.Inverse(Rotation));
+                float look=Max(7,u*.55f);
+                if(Circuit.Monaco){
+                    look=Clamp(2.65f+u*.37f,5.6f,14);
+                    throttle=Min(throttle,Clamp((Rival.AssistSpeed(s)-u)*.91f+.8f,-1,1));
+                }
+                var aim=Vector3.Transform(Circuit.P(s+look,x*.74f)-Position,Quaternion.Inverse(Rotation));
                 float correct=Atan(2*1.24f*aim.X/Max(5,aim.LengthSquared()))/SteerLimit;
                 steeringInput=Clamp(steeringInput*.75f+correct*(1-.58f*Abs(steeringInput)),-1,1);
             }
@@ -57,7 +62,8 @@ namespace Riva
             if(hit>0 && drive>0)drive*=.15f;
             if(throttle==0 && Abs(u)<.1f && boost==0)u=0;
             float resistance=.0091f*u*Abs(u)+Clamp(u*2,-1,1)*(.65f+Abs(wheel)*.42f+slide*1.1f+(dirty?7.8f:0));
-            float ax=drive-resistance-gravity*slope.Y*Cos(yaw)+(boost>0?14:0);
+            if(power.Shock>0)drive=Min(drive,1);
+            float ax=drive-resistance-gravity*slope.Y*Cos(yaw)+(boost>0 && throttle>=0?14:0);
             float weight=mass*gravity;
             float loadFront=Clamp((weight*rear-mass*ax*.22f)/(front+rear),weight*.28f,weight*.69f);
             float safe=Max(4,Abs(u));
@@ -96,6 +102,6 @@ namespace Riva
             corner=Lerp(corner,lateral/16,dt*9);accel=Lerp(accel,ax/11,dt*10);
             smoke=Max(slide,Abs(v)/4.8f);
         }
-        void RecoverAI(){yaw=omega=v=0;u=5; x=Clamp(x,-5,5);}
+        void RecoverAI(){yaw=omega=v=0;u=5; x=Clamp(x,-Circuit.Limit,Circuit.Limit);}
     }
 }

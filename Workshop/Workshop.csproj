@@ -1,2 +1,2 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><Compile Include="../Simulation/Util.cs" /><Compile Include="../Simulation/Circuit.cs" /></ItemGroup></Project>
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><TargetFramework>net11.0</TargetFramework><OutputType>Exe</OutputType><ImplicitUsings>enable</ImplicitUsings><NuGetAudit>false</NuGetAudit></PropertyGroup><ItemGroup><Compile Include="../Simulation/MonacoPath.cs" /><Compile Include="../Simulation/Util.cs" /><Compile Include="../Simulation/Circuit.cs" /></ItemGroup></Project>
 

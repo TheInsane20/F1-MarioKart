@@ -8,17 +8,21 @@ namespace Riva
     // No position correction, teleporting or changes to engine power.
     public sealed class Rival
     {
-        const int Samples=800;
-        static readonly float spacing=Circuit.length/Samples;
-        static readonly float[] turn=new float[Samples];
-        static readonly float[] line=new float[Samples];
+        static int Samples;
+        static float spacing;
+        static float[] turn;
+        static float[] line;
         static int Index(int i)=>(i+Samples)%Samples;
         static float Read(float[] a,float s){
             float f=Repeat(s,Circuit.length)/spacing;
             int k=(int)f;
             return Lerp(a[Index(k)],a[Index(k+1)],f-k);
         }
-        static Rival(){
+        static float[] guide;
+        static void Plan(){
+            if(Samples==(int)Ceiling(Circuit.length))return;
+            Samples=(int)Ceiling(Circuit.length);
+            spacing=Circuit.length/Samples;turn=new float[Samples];line=new float[Samples];guide=new float[Samples];
             for(int i=0;i<Samples;i++){
                 for(int j=-10;j<=10;j++)
                     turn[i]+=Circuit.Bend((i+j)*spacing)*(11-Abs(j))/121f;
@@ -26,19 +30,24 @@ namespace Riva
             // Enter wide, clip the apex, then unwind. Ease the plan between successive turns.
             for(int i=0;i<Samples;i++){
                 float local=turn[i],before=turn[Index(i-23)],after=turn[Index(i+23)];
-                line[i]=Clamp(69*local-15*before-15*after,-2.7f,2.7f);
+                line[i]=Circuit.Monaco?Clamp(35*local-6*before-6*after,-1.48f,1.48f):Clamp(69*local-15*before-15*after,-2.7f,2.7f);
+                float limit=1600;
+                for(int j=0;j<60;j++)
+                    limit=Min(limit,12.5f/Max(.001f,Abs(turn[Index(i+j)]))+25*Max(0,j-4));
+                guide[i]=Sqrt(limit);
             }
             for(int k=0;k<6;k++){
                 var copy=(float[])line.Clone();
                 for(int i=0;i<Samples;i++)line[i]=(copy[Index(i-3)]+2*copy[i]+copy[Index(i+3)])*.25f;
             }
         }
-        readonly float[] pace=new float[Samples];
+        public static float AssistSpeed(float s){ Plan();return Read(guide,s); }
+        readonly float[] pace;
         readonly float bias,aggression;
         float lane,planTime;
         int committedSide;
         public Rival(int id,int level,float startX){
-            lane=startX;
+            Plan();pace=new float[Samples];lane=startX;
             aggression=Clamp01((5-id)*.205f+.08f);
             bias=(id%2==0?-1:1)*(.5f+.17f*id);
             float cruise=level switch{0=>21+aggression*3,1=>26+aggression*3,_=>34+aggression*3};
@@ -48,7 +57,7 @@ namespace Riva
                 float best=cruise*cruise;
                 for(int d=0;d<60;d++){
                     float curve=Abs(turn[Index(i+d)]);
-                    float allowed=grip/Max(.001f,curve)+2*brake*Max(0,d*spacing-2.4f);
+                    float allowed=(Circuit.Monaco?grip*.937f:grip)/Max(.001f,curve)+2*brake*Max(0,d*spacing-(Circuit.Monaco?3.65f:2.4f));
                     best=Min(best,allowed);
                 }
                 pace[i]=Sqrt(best);
@@ -56,9 +65,18 @@ namespace Riva
         }
         public Vector2 Drive(Driver me,Driver[] field,float dt){
             float speed=Max(0,me.u),reach=Clamp(3.8f+speed*.38f,6,15);
+            if(Circuit.Monaco)reach=Clamp(2.65f+speed*.37f,5.6f,14);
             float at=me.s+reach;
+            float passingRoom=Circuit.Monaco?2.99f:4.55f;
             float want=Read(line,at)+bias*.58f;
             float target=Read(pace,me.s);
+            // Leave room for the full steering lock through the Grand Hotel hairpin.
+            float sector=Repeat(me.s,Circuit.length);
+            bool hairpin=Circuit.Monaco&&sector>1210&&sector<1287;
+            if(hairpin){
+                target=Min(target,Sqrt(104+24*Max(0,1246-sector)));
+                want*=.52f;
+            }
             for(int k=0;k<Circuit.Turbos.Length;k++){
                 float d=Repeat(Circuit.Turbos[k]*Circuit.length-at+7,Circuit.length)-7;
                 if(d>=-7&&d<24){
@@ -82,22 +100,22 @@ namespace Riva
                 if(planTime<=0){
                     committedSide=Abs(me.x-nearest.x)>1.38f?Sign(me.x-nearest.x):Sign(want-nearest.x);
                     if(committedSide==0)committedSide=Sign(bias);
-                    if(Abs(nearest.x+committedSide*2.3f)>4.65f)committedSide=-committedSide;
+                    if(Abs(nearest.x+committedSide*2.3f)>passingRoom)committedSide=-committedSide;
                     planTime=.77f;
                 }
                 float pass=nearest.x+committedSide*2.35f;
-                if((want-nearest.x)*committedSide<2.35f){
+                if(!hairpin && (want-nearest.x)*committedSide<2.35f){
                     want=Lerp(want,pass,Clamp01((18-gap)/9));
                 }
                 if(gap<4.1f&&Abs(me.x-nearest.x)<1.6f)
                     target=Min(target,Max(8,nearest.u-.6f));
             }
-            lane=MoveTowards(lane,Clamp(want,-4.55f,4.55f),dt*(5+2*aggression));
+            lane=MoveTowards(lane,Clamp(want,-passingRoom,passingRoom),dt*(5+2*aggression));
             var aim=Vector3.Transform(Circuit.P(at,lane)-me.Position,Quaternion.Inverse(me.Rotation));
             float steer=Atan(2*1.24f*aim.X/Max(5,aim.LengthSquared()))/me.SteerLimit;
             float outward=Sign(me.x)*(me.u*Sin(me.yaw)+me.v*Cos(me.yaw));
-            if(Abs(me.x)+Max(0,outward)*.56f>5.8f)target=Min(target,15);
-            if(me.boost>0)target-=Min(me.boost,.58f)*8;
+            if(Abs(me.x)+Max(0,outward)*.56f>(Circuit.Monaco?3.9f:5.8f))target=Min(target,15);
+            if(me.boost>0&&target<30)target-=Min(me.boost,.58f)*5;
             float accel=Clamp((target-speed)*.91f+.8f,-1,1);
             return new(Clamp(steer,-1,1),accel);
         }

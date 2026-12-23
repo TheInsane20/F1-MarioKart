@@ -75,6 +75,23 @@ namespace Riva.Workshop
             Ring(steel,V(-.339f,.44f,-.967f),Z,.052f,.006f);
             Oval(carbon,V(0,.248f,-.97f),V(.213f,.132f,.054f),default,24,12,.34f);
             Box(amber,V(0,.259f,-1.022f),V(.336f,.183f,.007f));
+            // Heat shield, braided coolant hoses, aluminium fittings and seat hardware.
+            var copper=Paint("Exhaust wrap","997252",.5f,.76f);
+            for(int j=0;j<13;j++)
+                Ring(copper,V(-.195f+.016f*j,.42f,-.79f),X,.078f,.0035f,20);
+            for(int j=0;j<2;j++){
+                float x=.32f+j*.052f;
+                Tube(black,V(x,.49f,-.64f),V(x-.028f,.63f,-.68f),.016f);
+                Tube(alloy,V(x-.028f,.63f,-.68f),V(x-.06f,.662f,-.66f),.02f,-1,7);
+                Tube(copper,V(x-.06f,.662f,-.66f),V(x-.10f,.514f,-.51f),.012f);
+            }
+            foreach(int d in S){
+                Tube(steel,V(d*.258f,.411f,-.46f),V(d*.241f,.58f,-.49f),.014f);
+                Tube(black,V(d*.241f,.58f,-.483f),V(d*.241f,.58f,-.513f),.022f,-1,12);
+                Tube(alloy,V(d*.241f,.58f,-.508f),V(d*.241f,.58f,-.523f),.011f,-1,6);
+                for(int i=0;i<5;i++)Box(carbon,V(d*(.632f+i*.021f),.24f,-1.002f+i*.004f),V(.01f,.047f,.022f),Ang(0,d*9,d*12));
+                Box(trim,V(d*.52f,.258f,1.192f),V(.197f,.021f,.023f),Ang(0,d*4));
+            }
             Tube(black,V(0,.278f,.65f),V(0,.632f,.344f),.034f);
         }
         void Suit(){
@@ -113,6 +130,15 @@ namespace Riva.Workshop
                 Oval(carbon,V(.082f*d,.175f,.098f),V(.028f,.015f,.054f),Ang(32),14,8);
                 for(int i=0;i<3;i++)Box(black,V(d*(.042f+.021f*i),-.12f,.278f-i*.003f),V(.009f,.043f,.009f),Ang(0,0,-17*d));
             }
+            Oval(trim,V(0,-.05f,-.21f),V(.076f,.048f,.015f),Ang(-9),20,8,.58f);
+            foreach(int d in S){
+                for(int k=0;k<3;k++){
+                    var pos=V(d*(.111f+k*.016f),-.036f+k*.015f,-.188f+k*.012f);
+                    Oval(carbon,pos,V(.009f,.034f,.012f),Ang(0,-31*d,21*d),14,6,.49f);
+                }
+                Oval(trim,V(d*.191f,.075f,-.047f),V(.022f,.029f,.104f),Ang(19,19*d),20,10,.7f);
+                Ring(steel,V(d*.225f,.006f,.058f),X,.025f,.003f,16);
+            }
             Oval(carbon,V(0,.054f,-.203f),V(.147f,.022f,.043f),Ang(8),24,10,.54f);
             Oval(trim,V(0,.062f,-.211f),V(.137f,.014f,.042f),Ang(8),24,10,.54f);
         }
@@ -121,7 +147,9 @@ namespace Riva.Workshop
             enamel=Paint("Livery "+id,Colors[id],.72f,.24f);trim=id%2==0?bright:amber;
             string group="car"+id;
             Chassis();Flush(group,"Frame");
-            Suit();Flush(group,"Suit");
+            var bodywork=enamel;
+            enamel=Paint("Race textile "+id,Colors[id],.21f,.01f);
+            Suit();Flush(group,"Suit");enamel=bodywork;
             Lid();Flush(group,"Helmet");
             Ring(black,Vector3.Zero,Z,.159f,.022f);
             Tube(steel,-X*.145f,X*.145f,.019f);Tube(steel,Vector3.Zero,-Y*.14f,.022f);
