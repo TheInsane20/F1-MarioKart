@@ -6,6 +6,7 @@ namespace Riva
 {
     public sealed class Driver 
     {
+        public readonly Stint pit=new();
         public readonly Powers power=new();
         [System.NonSerialized] public float s,x,u,v,yaw,omega,wheel,charge,boost,hit,slide,time,lapTime,last,flash;
         [System.NonSerialized] public int id,team,laps,place;
@@ -29,6 +30,19 @@ namespace Riva
         static float Tire(float slip,float peak,float stiffness){
             return peak*(float)System.Math.Tanh(stiffness*slip/peak);
         }
+        internal void PitMove(float progress,float speed,float dt){
+            float prior=s;
+            time+=dt;lapTime+=dt;flash=Max(0,flash-dt);
+            s=progress;u=speed;Braking=pit.ServiceTime<3.4f;
+            corner=accel=smoke=0;
+            roll+=(s-prior)*Rad2Deg/Vehicle.Radius;
+            CountLap(prior);
+        }
+        void CountLap(float prior){
+            if(prior<(laps+1)*Circuit.length && s>=(laps+1)*Circuit.length){
+                laps++;last=lapTime;lapTime=0;flash=2;
+            }
+        }
         // Fixed 120 Hz, SI units. Body axes are longitudinal u, lateral v and yaw rate omega.
         // A lightweight single-track chassis resolves both tire slip angles and load transfer.
         public void Tick(float dt,Vector2 input,bool drift,bool assisted){
@@ -44,11 +58,12 @@ namespace Riva
             var slope=Circuit.Tangent(s);
             float throttle=Clamp(input.Y,-1,1);
             float steeringInput=input.X;
+            float worn=pit.Loss;
             if(assisted && u>2){
                 float look=Max(7,u*.55f);
                 if(Circuit.Monaco||formula){
                     look=formula?Vehicle.Lookahead(u):Clamp(2.65f+u*.37f,5.6f,14);
-                    throttle=Min(throttle,Clamp((Rival.AssistSpeed(s)-u)*.91f+.8f,-1,1));
+                    throttle=Min(throttle,Clamp((Rival.AssistSpeed(s)*(1-.18f*worn)-u)*.91f+.8f,-1,1));
                 }
                 var aim=Vector3.Transform(Circuit.P(s+look,x*.74f)-Position,Quaternion.Inverse(Rotation));
                 float correct=Atan(2*Vehicle.Axles*aim.X/Max(5,aim.LengthSquared()))/SteerLimit;
@@ -61,7 +76,7 @@ namespace Riva
             if(drifting)charge=Min(1,charge+dt*.81f);
             if(!drift || u<7){if(charge>.48f&&u>=7)boost=Max(boost,.38f+charge*.66f);charge=0;}
             bool dirty=Abs(x)>Circuit.Half+.35f;
-            float grip=dirty?.94f:formula?1.99f:1.68f;
+            float grip=(dirty?.94f:formula?1.99f:1.68f)*(1-.24f*worn);
             float air=formula?Min(26,.0058f*u*u):0;
             float steer=wheel*SteerLimit*(1+.3f*slide);
             float drive=throttle>=0 ? throttle*9.65f : throttle*(u>.25f?15f:4.8f);
@@ -69,6 +84,7 @@ namespace Riva
                 // Traction-limited launch and power-limited acceleration at high speed.
                 drive=throttle>=0?throttle*Min(15.7f,1020/Max(10,u)):throttle*(u>.25f?19.8f+air*1.03f:5);
             }
+            if(drive>0)drive*=1-.25f*worn;
             if(hit>0 && drive>0)drive*=.15f;
             if(throttle==0 && Abs(u)<.1f && boost==0)u=0;
             float resistance=(formula?.00194f:.0091f)*u*Abs(u)+Clamp(u*2,-1,1)*(.65f+Abs(wheel)*.42f+slide*1.1f+(dirty?7.8f:0));
@@ -112,9 +128,7 @@ namespace Riva
                 }
             }
             if(id>0 && (Abs(yaw)>1.32f || (u<1&&time>4)))RecoverAI();
-            if(old<(laps+1)*Circuit.length && s>=(laps+1)*Circuit.length){
-                laps++;last=lapTime;lapTime=0;flash=2;
-            }
+            CountLap(old);
             roll+=u*dt*Rad2Deg/Vehicle.Radius;
             corner=Lerp(corner,lateral/(formula?36:16),dt*9);accel=Lerp(accel,ax/11,dt*10);
             smoke=Max(slide,Abs(v)/4.8f);

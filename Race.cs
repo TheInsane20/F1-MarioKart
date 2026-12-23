@@ -8,7 +8,7 @@ using N=System.Numerics;
 [Tool]
 public partial class Race:Node3D
 {
-    public enum Mode {Title,Grid,Racing,Paused,Results}
+    public enum Mode {Title,Grid,Racing,Paused,Results,Podium,Classifying}
     public Mode mode;
     public Driver[] field = System.Array.Empty<Driver>();
     readonly Rival[] rivals=new Rival[Teams.All.Length];
@@ -16,6 +16,44 @@ public partial class Race:Node3D
     public int Preview{get;private set;}
     public bool Garage{get;private set;}
     Showroom studio;
+    EventStage stage;
+    readonly Driver[] finalOrder=new Driver[Teams.All.Length];
+    public float Ceremony{get;private set;}
+    public int LapCount{get;private set;}=3;
+    public int Completed=>Player.laps;
+    public int PitStops=>Player.pit.Stops;
+    public bool InPit=>Player.pit.Active;
+    public int BoxLap=>Player.pit.Requested;
+    public int Tyres=>Player.pit.Condition;
+    public int AIStops{get{int n=0;foreach(var d in field)if(d.id!=0)n+=d.pit.Stops;return n;}}
+    public string Winners=>string.Join("|",System.Array.ConvertAll(finalOrder[..3],d=>d==null?"":Entry(d)));
+    public static string Entry(Driver d)=>Vehicle.Formula?Teams.All[d.team].Name.ToUpperInvariant():"KART  #"+(d.id==0?"07":(11+d.id*6).ToString());
+    public void Length(int direction,bool exact=false){
+        if(mode!=Mode.Title||Garage||hud.options)return;
+        int[] presets={1,3,5,10,15,20,25,30};
+        if(exact)LapCount=1+(LapCount-1+direction+30)%30;
+        else if(direction>0)LapCount=LapCount>=30?1:System.Array.Find(presets,n=>n>LapCount);
+        else LapCount=LapCount<=1?30:System.Array.FindLast(presets,n=>n<LapCount);
+        Save();audio.Beep(620);
+    }
+    public void Box(){
+        if(mode!=Mode.Racing||InPit)return;
+        Player.pit.Toggle(Player,LapCount);
+        audio.Beep(BoxLap>0?910:355);
+    }
+    public void Results(){
+        if(mode!=Mode.Podium)return;
+        stage.Close();mode=Mode.Results;hud.menu=0;snap=true;
+    }
+    public void Celebrate(){
+        if(mode!=Mode.Classifying&&mode!=Mode.Results)return;
+        Standings(finalOrder);
+        Ceremony=0;mode=Mode.Podium;hud.menu=0;Onboard=rear=false;
+        foreach(var car in city.Karts)car.model.Visible=false;
+        instruments.Update(Player,false);
+        stage.Podium(finalOrder);
+        audio.Beep(784);
+    }
     public int difficulty=2;
     public void Browse(){
         if(mode!=Mode.Title||hud.options||Garage)return;
@@ -83,7 +121,7 @@ public partial class Race:Node3D
         Reset(Mode.Title);Save();audio.Beep(660);
     }
     void View(){
-        if(!Vehicle.Formula||mode!=Mode.Grid&&mode!=Mode.Racing)return;
+        if(InPit||!Vehicle.Formula||mode!=Mode.Grid&&mode!=Mode.Racing)return;
         Onboard=!Onboard;snap=true;
     }
     public bool IsMonaco=>Circuit.Monaco;
@@ -100,6 +138,7 @@ public partial class Race:Node3D
         city=new Porto(set,title);
         items=new PowerVisuals(city.Course,city,title);
         studio=new Showroom(set,city.Course,camera);
+        stage=new EventStage(set,city,camera,title,body);
         instruments=new Instruments(set,city.Karts[0],title);
         DisplayServer.WindowSetTitle("Riva Sprint   /   "+Circuit.Name);
         GetNode<DirectionalLight3D>("Sun").RotationDegrees=monaco?new V(-38,61,0):new V(-35,114,0);
@@ -133,6 +172,7 @@ public partial class Race:Node3D
         DisplayServer.WindowSetTitle("Riva Sprint   /   Porto Sole");
         Engine.MaxFps=90;
         saves.Load(settings);
+        LapCount=Math.Clamp(saves.GetValue("driving","laps",3).AsInt32(),1,30);
         Vehicle.Formula=saves.GetValue("driving","formula",true).AsBool();
         Chosen=Math.Clamp(saves.GetValue("driving","team",0).AsInt32(),0,Teams.All.Length-1);
         LoadTrack(saves.GetValue("driving","monaco",true).AsBool());
@@ -180,6 +220,7 @@ public partial class Race:Node3D
         if(IsInsideTree())GetTree().Quit();
     }
     public void Save(){
+        saves.SetValue("driving","laps",LapCount);
         saves.SetValue("driving","team",Chosen);
         saves.SetValue("driving","formula",Vehicle.Formula);
         saves.SetValue("driving","assist",assist);
@@ -190,6 +231,7 @@ public partial class Race:Node3D
         saves.Save(settings);
     }
     public void Reset(Mode m){
+        stage.Close();
         mode=m;finished=0;remaining=3;remainder=0;
         snap=true;bank=0;rear=drift=Onboard=false;controls=N.Vector2.Zero;
         foreach(var car in city.Karts)car.model.Visible=false;
@@ -209,25 +251,30 @@ public partial class Race:Node3D
     }
     public void Pause(){
         if(Garage){LeaveGarage(false);return;}
+        if(mode==Mode.Podium){Results();return;}
         if(hud.options){hud.options=false;hud.menu=0;Save();return;}
         if(mode==Mode.Paused)mode=held;
         else if(mode==Mode.Grid||mode==Mode.Racing){held=mode;mode=Mode.Paused;}
         else if(mode==Mode.Results)Reset(Mode.Title);
         hud.menu=0;audio.Beep(380);
     }
-    public void Recover(){if(mode==Mode.Racing){Player.Recover();snap=true;}}
+    public void Recover(){if(mode==Mode.Racing&&!InPit){Player.Recover();snap=true;}}
     public override void _Input(InputEvent e){
         if(Engine.IsEditorHint())return;
         if(e is InputEventKey k && k.Pressed&&!k.Echo){
             if(k.Keycode==Key.Escape||k.Keycode==Key.P)Pause();
             else if(k.Keycode==Key.Enter||k.Keycode==Key.KpEnter)hud.Confirm();
             else if(k.Keycode==Key.F||k.Keycode==Key.E)Activate();
+            else if(k.Keycode==Key.B)Box();
+            else if(k.Keycode==Key.L)Length(k.ShiftPressed?-1:1);
+            else if(k.Keycode==Key.Minus||k.Keycode==Key.KpSubtract)Length(-1,true);
+            else if(k.Keycode==Key.Equal||k.Keycode==Key.Plus||k.Keycode==Key.KpAdd)Length(1,true);
             else if(k.Keycode==Key.Tab)ChangeCourse();
             else if(k.Keycode==Key.G)SwitchVehicle();
             else if(k.Keycode==Key.T)Browse();
             else if(k.Keycode==Key.V)View();
             else if(k.Keycode==Key.R){
-                if(mode==Mode.Results)Reset(Mode.Grid);else Recover();
+                if(mode==Mode.Results||mode==Mode.Podium)Reset(Mode.Grid);else Recover();
             }else if(k.Keycode==Key.Down||k.Keycode==Key.Up)hud.Navigate(k.Keycode==Key.Down?1:-1);
             else if(k.Keycode==Key.Left||k.Keycode==Key.Right)hud.Adjust(k.Keycode==Key.Right?1:-1);
         }
@@ -238,9 +285,10 @@ public partial class Race:Node3D
                 case JoyButton.Y:if(mode==Mode.Title)SwitchVehicle();else Recover();break;
                 case JoyButton.X:Browse();break;
                 case JoyButton.RightStick:View();break;
-                case JoyButton.RightShoulder:Activate();break;
+                case JoyButton.RightShoulder:if(mode==Mode.Title)Length(1);else Activate();break;
+                case JoyButton.LeftShoulder:Length(-1);break;
                 case JoyButton.DpadUp:hud.Navigate(-1);break;
-                case JoyButton.DpadDown:hud.Navigate(1);break;
+                case JoyButton.DpadDown:if(mode==Mode.Racing)Box();else hud.Navigate(1);break;
                 case JoyButton.DpadLeft:hud.Adjust(-1);break;
                 case JoyButton.DpadRight:hud.Adjust(1);break;
             }
@@ -251,14 +299,19 @@ public partial class Race:Node3D
         bool had=Player.power.Held!=Item.Empty,shocked=Player.power.Shock>0;
         for(int i=0;i<field.Length;i++){
             Driver d=field[i];
-            if(d.Finished){ d.s+=dt*8;d.power.Shield=d.power.Wave=d.power.Shock=0;continue; }
+            if(d.Finished){d.power.Shield=d.power.Wave=d.power.Shock=0;continue; }
             float previous=d.s;
-            d.Tick(dt,i==0?controls:rivals[i].Drive(d,field,dt),i==0&&drift,i==0&&assist);
+            if(d.pit.Active)d.pit.Step(d,dt);
+            else{
+                d.Tick(dt,i==0?controls:rivals[i].Drive(d,field,dt),i==0&&drift,i==0&&assist);
+                d.pit.Travel(d,previous,dt,LapCount);
+            }
             d.power.Step(d,previous,dt);
-            if(d.laps>=3)d.place=++finished;
+            if(d.laps>=LapCount)d.place=++finished;
         }
         for(int i=0;i<field.Length;i++)for(int j=i+1;j<field.Length;j++)Pairs.Contact(field[i],field[j]);
         for(int i=1;i<field.Length;i++)field[i].power.Think(field[i],field);
+        if(mode==Mode.Classifying)return;
         if(!had&&Player.power.Held!=Item.Empty)audio.Beep(1340);
         if(!crash&&Player.hit>0||!shocked&&Player.power.Shock>0)audio.Hit();
         if(!powered&&Player.boost>0)audio.Beep(890);
@@ -266,7 +319,7 @@ public partial class Race:Node3D
             if(best==0||Player.last<best){best=Player.last;Save();}
             audio.Beep(1160);
         }
-        if(Player.Finished){mode=Mode.Results;hud.menu=0;}
+        if(Player.Finished){mode=Mode.Classifying;hud.menu=0;Onboard=false;rear=false;}
     }
     public override void _Process(double delta){
         if(Engine.IsEditorHint())return;
@@ -293,16 +346,29 @@ public partial class Race:Node3D
             const float tick=1f/120;
             while(remainder>=tick&&mode==Mode.Racing){Advance(tick);remainder-=tick;}
         }
-        if(mode!=Mode.Paused){
+        // Finish the remaining AI laps off camera, at accelerated simulation speed.
+        if(mode==Mode.Classifying){
+            for(int tick=0;tick<600&&finished<field.Length;tick++)Advance(1f/120);
+            if(finished==field.Length)Celebrate();
+        }
+        if(mode==Mode.Podium){
+            int beat=(int)(Ceremony*4);
+            Ceremony+=dt;
+            if((int)(Ceremony*4)>beat&&beat<3)audio.Beep(beat==0?988:beat==1?1175:1568);
+            stage.Celebrate(Ceremony);
+            if(Ceremony>13)Results();
+        }else if(mode!=Mode.Paused){
+            if(!InPit)stage.Close();
             foreach(var d in field){
                 var car=city.Karts[d.team];
-                car.model.Visible=d==Player||mode!=Mode.Title&&mode!=Mode.Results;
+                car.model.Visible=d==Player||!d.Finished&&!d.pit.Active&&!InPit&&mode!=Mode.Title&&mode!=Mode.Results;
                 car.Pose(d,clock);
             }
             city.Signal(mode==Mode.Grid?remaining:0);
-            instruments.Update(Player,Vehicle.Formula&&Onboard&&!rear&&(mode==Mode.Grid||mode==Mode.Racing));
-            items.Update(field,clock);
-            CameraStep(dt);
+            instruments.Update(Player,!InPit&&Vehicle.Formula&&Onboard&&!rear&&(mode==Mode.Grid||mode==Mode.Racing));
+            items.Update(field,clock,LapCount);
+            if(InPit){stage.Pit(Player);snap=true;}
+            else CameraStep(dt);
         }
         audio.Mix();hud.QueueRedraw();
     }

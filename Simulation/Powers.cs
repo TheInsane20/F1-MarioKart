@@ -21,7 +21,7 @@ public sealed class Powers {
     public void Step(Driver me,float previous,float dt){
         Shield=Max(0,Shield-dt);Wave=Max(0,Wave-dt);Shock=Max(0,Shock-dt);
         Blocked=Max(0,Blocked-dt);Collect=Max(0,Collect-dt);Used=Max(0,Used-dt);
-        if(me.s<=previous||me.s<0||Held!=Item.Empty)return;
+        if(me.pit.Active||me.s<=previous||me.s<0||Held!=Item.Empty)return;
         int lap=(int)(me.s/Circuit.length);
         float here=me.s-lap*Circuit.length;
         for(int i=0;i<Rows.Length;i++){
@@ -34,14 +34,14 @@ public sealed class Powers {
     }
     static float Gap(Driver a,Driver b)=>Abs(Repeat(a.s-b.s+Circuit.length*.5f,Circuit.length)-Circuit.length*.5f);
     public void Think(Driver me,Driver[] field){
-        if(Held==Item.Empty||Collect>.23f||me.Finished)return;
+        if(Held==Item.Empty||Collect>.23f||me.Finished||me.pit.Active)return;
         if(Held==Item.Nitro){
             if(me.boost>0||me.hit>0||me.u<8)return;
             for(int k=0;k<46;k+=5)if(Abs(Circuit.Bend(me.s+k))>.02f)return;
         }else{
             bool threatened=false;
             foreach(var other in field){
-                if(other==me||other.Finished)continue;
+                if(other==me||other.Finished||other.pit.Protected)continue;
                 float gap=Gap(me,other);
                 if(Held==Item.Pulse&&other.power.Shield<=0&&other.power.Shock<=0&&gap<29)threatened=true;
                 if(Held==Item.Barrier&&Shield<=0&&gap<33)threatened=true;
@@ -56,14 +56,14 @@ public sealed class Powers {
         Use(me,field);
     }
     public bool Use(Driver me,Driver[] field){
-        if(Held==Item.Empty||me.Finished)return false;
+        if(Held==Item.Empty||me.Finished||me.pit.Active)return false;
         switch(Held){
             case Item.Nitro:me.boost=Max(2.25f,me.boost);break;
             case Item.Barrier:Shield=5.5f;break;
             case Item.Pulse:
                 Wave=.64f;
                 foreach(var other in field){
-                    if(other==me||other.Finished||Gap(me,other)>30)continue;
+                    if(other==me||other.Finished||other.pit.Protected||Gap(me,other)>30)continue;
                     Powers p=other.power;
                     if(p.Shield>0){p.Blocked=.73f;continue;}
                     if(p.Shock>0)continue;

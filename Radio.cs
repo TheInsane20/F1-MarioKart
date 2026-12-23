@@ -69,7 +69,7 @@ public class Radio
     float Db(float v)=>Mathf.LinearToDb(Max(.00001f,v));
     public void Mix(){
         var p=race.Player;bool paused=race.mode==Race.Mode.Paused;
-        float gain=race.sfx*(paused?.22f:1);
+        float gain=race.sfx*(paused?.22f:1)*(p.Finished?0:race.InPit?.61f:1);
         cue.VolumeDb=Db(race.sfx*.57f);
         float rev=Vehicle.Rev(p.u);
         formula.PitchScale=Util.Lerp(formula.PitchScale,.48f+rev*1.74f,.33f);

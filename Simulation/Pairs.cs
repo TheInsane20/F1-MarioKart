@@ -1,7 +1,7 @@
 using Riva;using static System.MathF;using static Util;public class Pairs{        public static void Contact(Driver a,Driver b){
             float ds=Repeat(a.s-b.s+Circuit.length*.5f,Circuit.length)-Circuit.length*.5f,dx=a.x-b.x;
             float length=Vehicle.Formula?5.37f:2.17f,width=Vehicle.Formula?1.95f:1.62f;
-            if(Abs(ds)>length||Abs(dx)>width||a.Finished||b.Finished)return;
+            if(Abs(ds)>length||Abs(dx)>width||a.Finished||b.Finished||a.pit.Protected||b.pit.Protected)return;
             float x=dx/width,z=ds/length;
             float dist=Sqrt(x*x+z*z);
             if(dist>=1)return;

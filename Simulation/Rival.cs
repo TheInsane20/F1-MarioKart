@@ -98,7 +98,7 @@ namespace Riva
             float at=me.s+reach;
             float passingRoom=Circuit.Monaco?2.99f:4.55f;
             float want=Read(line,at)+bias*.58f;
-            float target=Read(pace,me.s);
+            float target=Read(pace,me.s)*(1-.18f*me.pit.Loss);
             // Leave room for the full steering lock through the Grand Hotel hairpin.
             float sector=Repeat(me.s,Circuit.length);
             bool hairpin=Circuit.Monaco&&sector>1210&&sector<1287;
@@ -119,7 +119,7 @@ namespace Riva
             Driver nearest=null;
             float gap=Vehicle.Formula?29:18;
             foreach(var other in field){
-                if(other==me || other.Finished)continue;
+                if(other==me || other.Finished || other.pit.Active)continue;
                 float ahead=Repeat(other.s-me.s+12,Circuit.length)-12;
                 if(ahead<-.65f || ahead>gap)continue;
                 if(Abs(other.x-want)>2.4f && Abs(me.x-other.x)>2.4f)continue;

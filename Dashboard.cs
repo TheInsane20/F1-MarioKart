@@ -13,10 +13,12 @@ public partial class Dashboard:Control
     Color Ink(float a=1)=>new(.028f,.062f,.108f,a);
     float W=>Size.X;
     float H=>Size.Y;
-    int Count=>options?5:game.mode switch {M.Title=>3,M.Results=>2,M.Paused=>5,_=>0};
+    int Count=>options?5:game.mode switch {M.Title=>3,M.Results=>3,M.Paused=>5,_=>0};
     Rect2[] buttons=new Rect2[5];
     Rect2 pause,selector,vehicle;
     float MenuTop=>(H-900)*.5f;
+    Rect2 LapButton=>new(83,MenuTop+591,492,59);
+    Rect2 PitButton=>new(47,game.IsFormula?306:191,277,86);
     Rect2 TeamButton=>new(83,MenuTop+518,492,65);
     Rect2 DriveButton=>new(W-444,MenuTop+748,372,92);
     Rect2 BackButton=>new(25,MenuTop+814,390,64);
@@ -26,6 +28,7 @@ public partial class Dashboard:Control
     int drag=-1;
     public void Confirm(){
         if(game.Garage){game.LeaveGarage(true);return;}
+        if(game.mode==M.Podium){game.Results();return;}
         if(options){
             if(menu==4){options=false;game.Save();menu=0;}else Adjust(1);
         }else if(game.mode==M.Title){
@@ -40,7 +43,9 @@ public partial class Dashboard:Control
                 case 3:game.Reset(M.Title);break;
                 case 4:Quit();break;
             }
-        }else if(game.mode==M.Results)game.Reset(menu==0?M.Grid:M.Title);
+        }else if(game.mode==M.Results){
+            if(menu==2)game.Celebrate();else game.Reset(menu==0?M.Grid:M.Title);
+        }
     }
     void Quit()=>game.ExitGame();
     public void Navigate(int dir){
@@ -86,6 +91,9 @@ public partial class Dashboard:Control
         if(e is InputEventMouseButton up&&!up.Pressed){drag=-1;return;}
         if(drag>=0 && e is InputEventMouseMotion){Slide(p.X);return;}
         bool clicked=e is InputEventMouseButton press&&press.Pressed&&press.ButtonIndex==MouseButton.Left;
+        if(clicked&&game.mode==M.Podium){game.Results();return;}
+        if(clicked&&game.mode==M.Racing&&PitButton.HasPoint(p)){game.Box();return;}
+        if(clicked&&!options&&game.mode==M.Title&&LapButton.HasPoint(p)){game.Length(p.X<236?-1:1);return;}
         if(clicked&&!options&&game.mode==M.Title&&TeamButton.HasPoint(p)){game.Browse();return;}
         if(clicked&&!options&&game.mode==M.Title&&vehicle.HasPoint(p)){game.SwitchVehicle();return;}
         if(clicked&&!options&&game.mode==M.Title&&selector.HasPoint(p)){game.ChangeCourse();return;}
@@ -156,13 +164,18 @@ public partial class Dashboard:Control
         Plate(157,y+518,22,65,new Color(team.Paint));
         Text(team.Name.ToUpperInvariant()+"   "+team.Model,186,y+560,24,white);
         Text("CHOOSE TEAM   >",547,y+560,20,aqua,false,1);
-        Text("3 LAPS    /    "+game.field.Length+" DRIVERS    /    "+Circuit.length.ToString("0")+" M    /    "+game.DifficultyName,89,y+712,24,white,false);
-        Btn(0,"START RACE   >",83,y+601,302,72);
-        Btn(1,"SETTINGS",392,y+601,185,72);
+        Plate(83,y+591,492,59,Ink(.95f));Plate(83,y+591,75,59,aqua);
+        Text("L",118,y+632,33,Ink(),true,.5f);
+        Text("<",181,y+631,29,gold);
+        Text(game.LapCount+(game.LapCount==1?" LAP":" LAPS"),274,y+632,31,white,true,.5f);
+        Text(">",350,y+631,29,gold);
+        Text((Circuit.length*game.LapCount/1000).ToString("0.0")+" KM   /   "+game.DifficultyName,550,y+630,21,aqua,false,1);
+        Btn(0,"START RACE   >",83,y+663,302,70);
+        Btn(1,"SETTINGS",392,y+663,185,70);
         Btn(2,"QUIT",W-178,H-96,138,58);
-        Text("ENTER    START          F    POWER-UP"+(game.IsFormula?"          V    ONBOARD CAM":""),89,y+752,22,aqua,false);
-        Text("W A S D    /    ARROWS      DRIVE                 SPACE      DRIFT",89,H-90,24,white,false);
-        Text("C      LOOK BACK                 R      RESET                 ESC      PAUSE",89,H-50,24,white,false);
+        Text("ENTER    START       + / -    LAPS       "+game.field.Length+" DRIVERS",89,y+770,22,aqua,false);
+        Text("W A S D    DRIVE       SPACE    DRIFT       F    POWER-UP",89,y+807,22,white,false);
+        Text("B    PIT STOP       R    RESET       ESC    PAUSE"+(game.IsFormula?"       V    VIEW":""),89,y+845,22,white,false);
         if(game.best>0){Plate(W-337,40,296,61,Ink(.86f));Text("BEST LAP    "+Stamp(game.best),W-190,80,26,gold,false,.5f);}
     }
     void Garage(){
@@ -225,7 +238,7 @@ public partial class Dashboard:Control
         float x=full?60:48,top=full?H*.5f-226:191,w=full?428:276,row=full?46:34;
         if(full){
             Box(x,top-62,w,59,Ink(.95f));
-            Text("ORDER AT THE FLAG",x+19,top-21,32,white);
+            Text("RACE RESULTS",x+19,top-21,32,white);
         }
         for(int i=0;i<count;i++){
             var d=order[start+i];var team=Teams.All[d.team];
@@ -236,35 +249,70 @@ public partial class Dashboard:Control
             Box(x,y,7,row-2,new Color(team.Paint));
             Box(x+7,y,3,row-2,new Color(team.Accent));
             Text((start+i+1).ToString(),x+32,y+row*.73f,full?27:21,ink,true,.5f);
-            Text(team.Name.ToUpperInvariant(),x+58,y+row*.73f,full?27:21,ink);
-            string suffix=full?(d.Finished?Stamp(d.time):"RACING"):(player?"YOU":"#"+team.Number);
+            Text(Race.Entry(d),x+58,y+row*.73f,full?27:21,ink);
+            string suffix=full?(d.Finished?Stamp(d.time):"RACING"):(d.pit.Active?"PIT":player?"YOU":"#"+team.Number);
             Text(suffix,x+w-13,y+row*.73f,full?25:20,ink,false,1);
         }
     }
     void Results(){
-        if(game.IsFormula)TeamOrder(true);
+        TeamOrder(true);
         Shade(true);float x=W-362,y=H*.5f;
         Text(game.Rank==1?"VICTORY":"FINISH",x,y-198,136,gold,true,.5f);
         Text("P"+game.Rank+"   /   "+game.field.Length,x,y-80,85,white,true,.5f);
         Text("RACE TIME      "+Stamp(game.Player.time),x,y+12,35,white,false,.5f);
         Text("BEST LAP      "+Stamp(game.best),x,y+73,35,aqua,false,.5f);
-        Btn(0,"RACE AGAIN",x-190,y+146,380);
-        Btn(1,"MAIN MENU",x-190,y+228,380);
+        Text(game.LapCount+(game.LapCount==1?" LAP":" LAPS")+"     /     "+game.PitStops+(game.PitStops==1?" STOP":" STOPS"),x,y+116,23,white,false,.5f);
+        Btn(0,"RACE AGAIN",x-190,y+148,380);
+        Btn(1,"MAIN MENU",x-190,y+224,380);
+        Btn(2,"VIEW PODIUM",x-190,y+300,380);
     }
     V Map(float s){
         var p=Circuit.At(s);
         return Circuit.Monaco?new V(157+(p.X-63)*.246f,H-164-(p.Z-83)*.246f):new V(163+(p.X-111)*.98f,H-159-(p.Z-6)*.98f);
+    }
+    void Tyres(){
+        var p=game.Player.pit;
+        var pos=PitButton.Position;
+        float x=pos.X,y=pos.Y;
+        Color c=p.Condition>40?aqua:p.Condition>19?gold:red;
+        Box(x,y,277,86,Ink(.9f));
+        Text("TYRES   "+p.Condition+"%",x+12,y+26,22,c);
+        Text("STOPS   "+p.Stops,x+263,y+25,19,white,false,1);
+        Box(x+12,y+35,251,6,new Color("344751"));Box(x+12,y+35,251*(1-p.Wear),6,c);
+        bool last=p.Next(game.Player)>=game.LapCount;
+        string line=p.Active?"PIT LANE":p.Release>0?"FRESH TYRES":game.BoxLap>0?"B   CANCEL   /   BOX LAP "+game.BoxLap:
+            last?"PITS CLOSED":p.Condition<35?"B   BOX FOR NEW TYRES":"B   REQUEST PIT STOP";
+        Text(line,x+13,y+71,22,p.Requested>0||p.Condition<35?gold:white);
+    }
+    void Service(){
+        var p=game.Player.pit;
+        float x=W*.5f;
+        Plate(x-325,H-162,650,125,Ink(.95f),19);
+        Text(p.ServiceTime<0?"PIT ENTRY":p.ServiceTime<3.4f?"CHANGING TYRES":"PIT EXIT",x-276,H-100,41,white);
+        Text(p.Remaining.ToString("0.0")+" s",x+274,H-100,46,gold,true,1);
+        Box(x-277,H-77,554,8,new Color("344751"));Box(x-277,H-77,554*Util.Clamp01(p.Elapsed/Stint.Duration),8,aqua);
+        Text("AUTO DRIVE     /     RACE TIME    "+Stamp(game.Player.time),x,H-184,24,white,false,.5f,true);
+    }
+    void Ceremony(){
+        float x=W*.5f;
+        Text(Circuit.Name+"     /     "+game.LapCount+(game.LapCount==1?" LAP":" LAPS"),x,56,27,aqua,false,.5f,true);
+        Text("PODIUM",x,133,83,white,true,.5f,true);
+        Plate(x-204,H-88,408,59,gold);
+        Text("ENTER     RACE RESULTS    >",x,H-49,29,Ink(),true,.5f);
+        Text("YOUR FINISH    /    P"+game.Rank,52,H-52,27,white,false,0,true);
     }
     void Live(){
         var d=game.Player;
         Plate(40,36,175,100,Ink(.92f));Plate(40,36,23,100,gold);
         Text(game.Rank.ToString(),99,112,70,white,true,.5f);Text("/ "+game.field.Length,142,108,34,gold,false);
         Plate(212,36,162,100,Ink(.83f));
-        Text("LAP",294,70,22,aqua,false,.5f);Text($"{Math.Min(3,d.laps+1)} / 3",290,118,47,white,true,.5f);
+        Text("LAP",294,70,22,aqua,false,.5f);Text($"{Math.Min(game.LapCount,d.laps+1)} / {game.LapCount}",290,118,42,white,true,.5f);
         Plate(W-390,36,253,76,Ink(.87f));Text(d.lapTime>0?Stamp(d.lapTime):"00:00.000",W-265,92,46,white,true,.5f);
         pause=new Rect2(W-137,36,93,76);Plate(W-137,36,93,76,Ink(.87f));
         for(int i=0;i<2;i++)Box(W-105+i*19,57,11,33,white);
         if(game.best>0)Text("BEST    "+Stamp(game.best),W-265,151,26,white,false,.5f,true);
+        Tyres();
+        if(game.InPit){Service();return;}
         // In the onboard view leave both mirror panels clear of the speed display.
         float scale=game.Onboard&&!game.rear?.67f:1;
         DrawSetTransform(new V(W,H),0,V.One*scale);
@@ -315,6 +363,12 @@ public partial class Dashboard:Control
         if(game.Garage){Garage();return;}
         if(options){Settings();return;}
         switch(game.mode){
+            case M.Podium:Ceremony();break;
+            case M.Classifying:
+                Plate(W/2-262,H*.5f-60,524,120,Ink(.93f));
+                Text("FINISH   /   P"+game.Rank,W/2,H*.5f+5,59,gold,true,.5f);
+                Text("FINALISING RACE TIMES",W/2,H*.5f+39,22,white,false,.5f);
+                break;
             case M.Title:Title();break;
             case M.Paused:PauseMenu();break;
             case M.Results:Results();break;

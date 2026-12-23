@@ -49,12 +49,12 @@ public sealed class PowerVisuals
             body.AddChild(label);
         }
     }
-    public void Update(Driver[] drivers,float t){
+    public void Update(Driver[] drivers,float t,int laps){
         var player=drivers[0];
         for(int j=0;j<Powers.Rows.Length;j++){
             float delta=Repeat(Powers.Rows[j]-player.s+Circuit.length*.5f,Circuit.length)-Circuit.length*.5f;
             int lap=(int)Floor((player.s+delta)/Circuit.length);
-            bool visible=lap>=0&&lap<3&&Abs(delta)<145&&player.power.Available(j,lap);
+            bool visible=lap>=0&&lap<laps&&Abs(delta)<145&&player.power.Available(j,lap);
             for(int k=0;k<3;k++){
                 var gate=gates[j,k];gate.Visible=visible;
                 if(!visible)continue;
