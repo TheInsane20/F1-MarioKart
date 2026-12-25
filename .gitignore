@@ -9,3 +9,5 @@
 *.tmp
 *.pdb
 Thumbs.db
+.godot/
+.env
